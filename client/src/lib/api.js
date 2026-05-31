@@ -54,6 +54,7 @@ export const api = {
   updateProfile: (profile) => request('/profile', { method: 'PUT', body: profile }),
 
   getApplied: () => request('/applied'),
+  addApplied: (payload) => request('/applied', { method: 'POST', body: payload }),
   updateApplied: (id, payload) => request(`/applied/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
 
   generateCoverLetter: (payload) => request('/cover-letter', { method: 'POST', body: payload }),

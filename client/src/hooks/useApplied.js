@@ -9,6 +9,14 @@ export function useApplied() {
   });
 }
 
+export function useAddApplied() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload) => api.addApplied(payload),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['applied'] }),
+  });
+}
+
 export function useUpdateApplied() {
   const qc = useQueryClient();
   return useMutation({

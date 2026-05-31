@@ -2,12 +2,14 @@ import { useMemo, useState } from 'react';
 import { useApplied } from '../hooks/useApplied.js';
 import AppliedCard from '../components/AppliedCard.jsx';
 import MetricCard from '../components/MetricCard.jsx';
+import AddAppliedModal from '../components/AddAppliedModal.jsx';
 import { Spinner, ErrorState, EmptyState, StaleBanner } from '../components/States.jsx';
 
 export default function Applied() {
   const { data, isLoading, isError, error, refetch } = useApplied();
   const applied = data?.applied || [];
   const [search, setSearch] = useState('');
+  const [showAdd, setShowAdd] = useState(false);
 
   // Company search — case-insensitive substring (matches both partial and exact) —
   // then sorted by applied date, most recent first (entries without a date go last).
@@ -38,7 +40,14 @@ export default function Applied() {
 
   return (
     <div>
-      <h2 className="mb-4 text-xl font-bold">Applied</h2>
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="text-xl font-bold">Applied</h2>
+        <button className="btn-primary flex items-center gap-1.5" onClick={() => setShowAdd(true)}>
+          <span className="text-lg leading-none">+</span> Add Application
+        </button>
+      </div>
+
+      <AddAppliedModal open={showAdd} onClose={() => setShowAdd(false)} />
 
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <MetricCard label="Total Applied" value={stats.total} accent="brand" />
