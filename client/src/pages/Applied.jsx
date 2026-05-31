@@ -1,0 +1,82 @@
+import { useMemo, useState } from 'react';
+import { useApplied } from '../hooks/useApplied.js';
+import AppliedCard from '../components/AppliedCard.jsx';
+import MetricCard from '../components/MetricCard.jsx';
+import { Spinner, ErrorState, EmptyState, StaleBanner } from '../components/States.jsx';
+
+export default function Applied() {
+  const { data, isLoading, isError, error, refetch } = useApplied();
+  const applied = data?.applied || [];
+  const [search, setSearch] = useState('');
+
+  // Company search — case-insensitive substring (matches both partial and exact) —
+  // then sorted by applied date, most recent first (entries without a date go last).
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = q ? applied.filter((a) => (a.company || '').toLowerCase().includes(q)) : [...applied];
+    return list.sort((a, b) => {
+      const da = a.dateApplied || '';
+      const db = b.dateApplied || '';
+      if (!da && !db) return 0;
+      if (!da) return 1;
+      if (!db) return -1;
+      return db.localeCompare(da); // ISO dates: descending = newest first
+    });
+  }, [applied, search]);
+
+  const stats = useMemo(() => {
+    const total = applied.length;
+    const interviews = applied.filter((a) => a.outcome === 'Interview').length;
+    const pending = applied.filter((a) => a.outcome === 'Pending').length;
+    // Response rate is computed only over entries with a known outcome (imported rows
+    // have none), so it isn't diluted by the legacy history.
+    const known = applied.filter((a) => a.editable && a.outcome);
+    const responded = known.filter((a) => ['Interview', 'Rejected', 'Offer'].includes(a.outcome)).length;
+    const rate = known.length ? Math.round((responded / known.length) * 100) : 0;
+    return { total, interviews, pending, rate };
+  }, [applied]);
+
+  return (
+    <div>
+      <h2 className="mb-4 text-xl font-bold">Applied</h2>
+
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <MetricCard label="Total Applied" value={stats.total} accent="brand" />
+        <MetricCard label="Interviews" value={stats.interviews} accent="emerald" />
+        <MetricCard label="Pending Response" value={stats.pending} accent="amber" />
+        <MetricCard label="Response Rate" value={`${stats.rate}%`} accent="rose" hint="of entries with a known outcome" />
+      </div>
+
+      <div className="mb-4">
+        <input
+          className="input"
+          placeholder="Search by company name…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        {search.trim() && (
+          <p className="mt-1 text-xs text-slate-400">
+            {filtered.length} match{filtered.length === 1 ? '' : 'es'} for “{search.trim()}”
+          </p>
+        )}
+      </div>
+
+      {data?.meta?.stale && <StaleBanner updatedAt={data.meta.updatedAt} />}
+      {isLoading && <Spinner />}
+      {isError && <ErrorState error={error} onRetry={refetch} />}
+      {data && !isLoading && (
+        applied.length === 0 ? (
+          <EmptyState title="No applications yet" hint="Mark jobs as applied to track them here." />
+        ) : filtered.length === 0 ? (
+          <EmptyState title="No matching companies" hint="Try a different search term." />
+        ) : (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {filtered.map((entry, i) => (
+              <AppliedCard key={`${entry.id}-${i}`} entry={entry} />
+            ))}
+          </div>
+        )
+      )}
+    </div>
+  );
+}

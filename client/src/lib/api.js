@@ -1,0 +1,60 @@
+// Thin fetch wrapper around the backend API. Token (if any) is stored in localStorage.
+const TOKEN_KEY = 'jt_token';
+
+export function getToken() {
+  return localStorage.getItem(TOKEN_KEY);
+}
+export function setToken(t) {
+  if (t) localStorage.setItem(TOKEN_KEY, t);
+}
+export function clearToken() {
+  localStorage.removeItem(TOKEN_KEY);
+}
+
+async function request(path, { method = 'GET', body, signal } = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+    signal,
+  });
+
+  let data = null;
+  const text = await res.text();
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = { error: text };
+  }
+
+  if (!res.ok) {
+    const err = new Error(data?.error || `Request failed (${res.status})`);
+    err.status = res.status;
+    err.code = data?.code;
+    throw err;
+  }
+  return data;
+}
+
+export const api = {
+  health: () => request('/health'),
+  login: (password) => request('/login', { method: 'POST', body: { password } }),
+
+  getJobs: () => request('/jobs'),
+  getTop5: () => request('/jobs/top5'),
+  getJob: (id) => request(`/jobs/${encodeURIComponent(id)}`),
+  applyJob: (id, payload) => request(`/jobs/${encodeURIComponent(id)}/apply`, { method: 'POST', body: payload }),
+  ignoreJob: (id) => request(`/jobs/${encodeURIComponent(id)}/ignore`, { method: 'POST' }),
+
+  getProfile: () => request('/profile'),
+  updateProfile: (profile) => request('/profile', { method: 'PUT', body: profile }),
+
+  getApplied: () => request('/applied'),
+  updateApplied: (id, payload) => request(`/applied/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
+
+  generateCoverLetter: (payload) => request('/cover-letter', { method: 'POST', body: payload }),
+};
