@@ -5,6 +5,7 @@ import { useCoverLetter } from '../hooks/useCoverLetter.js';
 import { useProfile } from '../hooks/useProfile.js';
 import { useToast } from './Toast.jsx';
 import CoverLetterModal from './CoverLetterModal.jsx';
+import JobDescriptionModal from './JobDescriptionModal.jsx';
 
 function Tags({ items, className }) {
   if (!items || items.length === 0) return <span className="text-xs text-slate-400">—</span>;
@@ -28,9 +29,10 @@ export default function JobCard({ job }) {
 
   const [status, setStatus] = useState(job.status || 'New');
   const [coverOpen, setCoverOpen] = useState(false);
+  const [jdOpen, setJdOpen] = useState(false);
   const [letter, setLetter] = useState('');
 
-  const mode = workMode(job);
+  const mode = job.workplace || workMode(job);
   const posted = formatPosted(job.posted);
   const { matched, gap } = classifySkills(job, profile?.keySkills || []);
   const isApplied = status === 'Applied';
@@ -93,12 +95,20 @@ export default function JobCard({ job }) {
         )}
       </div>
 
-      {/* Title + company line */}
+      {/* Title + company / location (distinct colors) */}
       <h3 className="mt-2 text-lg font-bold leading-tight text-slate-900">{job.title}</h3>
-      <p className="mt-0.5 text-sm text-slate-600">
-        {[job.company, job.location].filter(Boolean).join(' · ')}
-        {mode && <span className="badge ml-2 bg-slate-100 text-slate-600">{mode}</span>}
+      <p className="mt-0.5 text-sm">
+        <span className="font-semibold text-slate-800">{job.company}</span>
+        {job.location && <span className="text-slate-300"> • </span>}
+        {job.location && <span className="font-medium text-brand-600">📍 {job.location}</span>}
       </p>
+
+      {/* Type / salary / workplace badges */}
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {mode && <span className="badge bg-slate-100 text-slate-600">{mode}</span>}
+        {job.employmentType && <span className="badge bg-indigo-50 text-indigo-700">{job.employmentType}</span>}
+        {job.salary && <span className="badge bg-emerald-50 text-emerald-700">💶 {job.salary}</span>}
+      </div>
 
       {/* Skills */}
       <div className="mt-3 space-y-2">
@@ -144,6 +154,12 @@ export default function JobCard({ job }) {
           </button>
         )}
 
+        {job.description && (
+          <button className="btn-ghost" onClick={() => setJdOpen(true)}>
+            Full JD
+          </button>
+        )}
+
         <button className="btn-secondary" onClick={generateCover}>
           Generate Cover Letter
         </button>
@@ -165,6 +181,8 @@ export default function JobCard({ job }) {
         error={coverMut.isError ? coverMut.error : null}
         onRetry={generateCover}
       />
+
+      <JobDescriptionModal open={jdOpen} onClose={() => setJdOpen(false)} job={job} />
     </div>
   );
 }

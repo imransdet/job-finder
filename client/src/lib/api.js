@@ -58,4 +58,5 @@ export const api = {
   updateApplied: (id, payload) => request(`/applied/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
 
   generateCoverLetter: (payload) => request('/cover-letter', { method: 'POST', body: payload }),
+  translate: (text) => request('/translate', { method: 'POST', body: { text } }),
 };

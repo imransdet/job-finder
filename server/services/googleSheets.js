@@ -111,6 +111,9 @@ const JOB_FIELDS = {
   requiredSkills: 'Required Skills',
   skillsGap: 'Skills Gap',
   posted: 'Posted', // absolute posting datetime (ISO), derived from raw Posted + Scraped At
+  workplace: 'Workplace', // Remote / Hybrid / On-site
+  employmentType: 'Employment Type', // Full-time / Part-time / ...
+  salary: 'Salary',
 };
 
 function buildHeaderIndex(header) {
@@ -149,7 +152,6 @@ export async function getJobs() {
       platform: get('platform'),
       location: get('location'),
       url: get('url'),
-      description: get('description'),
       dateFound: get('dateFound'),
       score: scoreRaw === '' ? null : Number(scoreRaw),
       reasons: splitList(get('reasons')),
@@ -161,6 +163,11 @@ export async function getJobs() {
       requiredSkills: splitList(get('requiredSkills')),
       skillsGap: splitList(get('skillsGap')),
       posted: get('posted'),
+      workplace: get('workplace'),
+      employmentType: get('employmentType'),
+      salary: get('salary'),
+      // Strip the legacy "— Hybrid · Full-time · €…" meta line older rows have appended.
+      description: String(get('description')).replace(/\s*\n+—\s[^\n]*$/, '').trim(),
       __rowNumber: i + 2, // 1-based sheet row (header is row 1)
     };
   }).filter((j) => !j.__empty); // drop placeholder rows with no title/company/url
@@ -295,10 +302,6 @@ export async function getRawJobs() {
     const title = get(row, 'title');
     const company = get(row, 'company');
     const scrapedAt = get(row, 'scrapedAt');
-    const meta = [get(row, 'workplace'), get(row, 'employmentType'), get(row, 'salary')]
-      .filter(Boolean)
-      .join(' · ');
-    const baseDesc = get(row, 'description');
     return {
       id: makeJobId(url, title, company),
       title,
@@ -306,8 +309,10 @@ export async function getRawJobs() {
       platform: RAW_PLATFORM,
       location: get(row, 'location'),
       url,
-      // Append a meta line so the work-mode badge & salary surface, and z.ai sees it.
-      description: meta ? `${baseDesc}\n\n— ${meta}` : baseDesc,
+      description: get(row, 'description'),
+      workplace: get(row, 'workplace'),
+      employmentType: get(row, 'employmentType'),
+      salary: get(row, 'salary'),
       dateFound: isoDateOnly(scrapedAt),
       posted: computePostedAt(get(row, 'posted'), scrapedAt),
       status: 'New',
@@ -332,6 +337,9 @@ function buildJobRow(header, job) {
   put('description', job.description);
   put('dateFound', job.dateFound);
   put('posted', job.posted);
+  put('workplace', job.workplace);
+  put('employmentType', job.employmentType);
+  put('salary', job.salary);
   put('status', job.status || 'New');
   return row;
 }
@@ -360,7 +368,9 @@ export async function ingestRawJobs() {
 
   let header = (await readValues(SHEETS.JOBS))[0];
   if (!header) throw new Error(`${SHEETS.JOBS} tab has no header row`);
-  header = await ensureJobsColumn(header, 'Posted');
+  for (const col of ['Posted', 'Workplace', 'Employment Type', 'Salary']) {
+    header = await ensureJobsColumn(header, col);
+  }
 
   const newRows = [];
   for (const job of rawJobs) {
@@ -388,22 +398,29 @@ export async function ingestRawJobs() {
   return { appended: newRows.length, totalRaw: rawJobs.length };
 }
 
-// One-time backfill: compute Posted for existing Jobs rows that are missing it,
-// matching against the raw scraper data by Job ID.
+// One-time backfill: populate Posted / Workplace / Employment Type / Salary for existing
+// Jobs rows from the raw scraper data (matched by Job ID).
 export async function backfillPosted() {
   let header = (await readValues(SHEETS.JOBS))[0];
   if (!header) return { updated: 0 };
-  header = await ensureJobsColumn(header, 'Posted');
+  for (const col of ['Posted', 'Workplace', 'Employment Type', 'Salary']) {
+    header = await ensureJobsColumn(header, col);
+  }
 
   const [existing, raw] = await Promise.all([getJobs(), getRawJobs()]);
-  const rawById = new Map(raw.map((r) => [r.id, r.posted]));
+  const rawById = new Map(raw.map((r) => [r.id, r]));
 
   let updated = 0;
   for (const job of existing) {
-    if (job.posted) continue;
-    const posted = rawById.get(job.id);
-    if (!posted) continue;
-    await updateJobFields(job.id, { posted });
+    const r = rawById.get(job.id);
+    if (!r) continue;
+    const fields = {};
+    if (!job.posted && r.posted) fields.posted = r.posted;
+    if (!job.workplace && r.workplace) fields.workplace = r.workplace;
+    if (!job.employmentType && r.employmentType) fields.employmentType = r.employmentType;
+    if (!job.salary && r.salary) fields.salary = r.salary;
+    if (Object.keys(fields).length === 0) continue;
+    await updateJobFields(job.id, fields);
     updated++;
   }
   return { updated };

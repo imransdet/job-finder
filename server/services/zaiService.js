@@ -130,6 +130,21 @@ export async function scoreJob(job, profile) {
   };
 }
 
+export async function translateToEnglish(text) {
+  const system =
+    'You are a professional translator. Translate the user-provided job description into clear, natural English. ' +
+    'If it is already in English, return it essentially unchanged. Preserve paragraph and line breaks. ' +
+    'Output ONLY the translated text — no preamble, notes, or quotation marks.';
+  const content = await callZai(
+    [
+      { role: 'system', content: system },
+      { role: 'user', content: String(text || '').slice(0, 8000) },
+    ],
+    { temperature: 0.2, maxTokens: 3000, thinking: false }
+  );
+  return content.trim();
+}
+
 export async function generateCoverLetter(job, profile) {
   const system =
     'You are an expert career writer. Produce a clean, professional, single-page cover letter. ' +

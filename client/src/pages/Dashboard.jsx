@@ -1,6 +1,8 @@
 import { useEffect, useMemo } from 'react';
 import { useTop5, useJobs } from '../hooks/useJobs.js';
 import { useApplied } from '../hooks/useApplied.js';
+import { useProfile } from '../hooks/useProfile.js';
+import { classifySkills } from '../utils/scoreHelper.js';
 import MetricCard from '../components/MetricCard.jsx';
 import JobCard from '../components/JobCard.jsx';
 import { Spinner, ErrorState, EmptyState, StaleBanner, Notice } from '../components/States.jsx';
@@ -29,6 +31,14 @@ export default function Dashboard() {
   const top5 = useTop5();
   const { data: jobsData } = useJobs();
   const { data: appliedData } = useApplied();
+  const { data: profile } = useProfile();
+
+  // Only show jobs where at least one of the candidate's skills matches the JD.
+  const matchedJobs = useMemo(() => {
+    const jobs = top5.data?.jobs || [];
+    const skills = profile?.keySkills || [];
+    return jobs.filter((j) => classifySkills(j, skills).matched.length > 0);
+  }, [top5.data, profile]);
 
   // Auto-refresh: if last top-5 run was > 6h ago, re-trigger on load.
   useEffect(() => {
@@ -95,22 +105,22 @@ export default function Dashboard() {
       {top5.isError && <ErrorState error={top5.error} onRetry={() => top5.refetch()} />}
 
       {top5.data && !top5.isLoading && (
-        top5.data.jobs.length === 0 ? (
+        matchedJobs.length === 0 ? (
           <EmptyState
             title={
               top5.data.meta?.unscored > 0
                 ? 'No strong matches yet'
-                : `No matches scoring ${top5.data.meta?.minScore ?? 5} or higher`
+                : 'No matches with overlapping skills'
             }
             hint={
               top5.data.meta?.unscored > 0
                 ? 'Still scoring jobs in the background — strong matches will appear here.'
-                : `${top5.data.meta?.belowThreshold ?? 0} job(s) were scored below the threshold. Browse them in the All Jobs tab.`
+                : 'Jobs scoring below 5 or with no skill overlap are hidden. Browse everything in the All Jobs tab.'
             }
           />
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {top5.data.jobs.map((job) => (
+            {matchedJobs.map((job) => (
               <JobCard key={job.id} job={job} />
             ))}
           </div>
