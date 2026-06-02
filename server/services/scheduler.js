@@ -8,7 +8,12 @@ import { applyPreScoringFilters, buildCooldownCompanies } from './filters.js';
 import { scoreAndRankJobs } from './scoring.js';
 import { invalidate } from '../middleware/cache.js';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
+let __dirname;
+try {
+  __dirname = dirname(fileURLToPath(import.meta.url));
+} catch {
+  __dirname = process.cwd();
+}
 const STATE_FILE = join(__dirname, '..', '.scheduler-state.json');
 
 // Persisted across restarts so we can detect *new* sheet rows between runs.

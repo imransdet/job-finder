@@ -19,18 +19,18 @@ export function authMiddleware(req, res, next) {
   }
 }
 
-export function issueToken() {
-  return jwt.sign({ sub: 'candidate' }, config.auth.jwtSecret, { expiresIn: '30d' });
+export function issueToken(name) {
+  return jwt.sign({ sub: 'candidate', name: name || 'User' }, config.auth.jwtSecret, { expiresIn: '30d' });
 }
 
 export function login(req, res) {
   // If no password configured, hand back a token freely (dev convenience).
   if (!config.auth.password) {
-    return res.json({ token: issueToken(), authRequired: false });
+    return res.json({ token: issueToken('Imran'), authRequired: false });
   }
-  const { password } = req.body || {};
-  if (password !== config.auth.password) {
-    return res.status(401).json({ error: 'Incorrect password' });
+  const { username, password } = req.body || {};
+  if (username !== config.auth.username || password !== config.auth.password) {
+    return res.status(401).json({ error: 'Incorrect username or password' });
   }
-  return res.json({ token: issueToken(), authRequired: true });
+  return res.json({ token: issueToken('Imran'), authRequired: true });
 }

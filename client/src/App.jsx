@@ -11,13 +11,13 @@ import Applied from './pages/Applied.jsx';
 import Settings from './pages/Settings.jsx';
 
 const TABS = [
-  { to: '/', label: 'Dashboard', end: true },
-  { to: '/linkedin', label: 'LinkedIn' },
-  { to: '/xing', label: 'Xing' },
-  { to: '/stepstone', label: 'StepStone' },
-  { to: '/all', label: 'All Jobs' },
-  { to: '/applied', label: 'Applied' },
-  { to: '/settings', label: 'Settings' },
+  { to: '/', label: 'Dashboard', end: true, disabled: true },
+  { to: '/linkedin', label: 'LinkedIn', disabled: true },
+  { to: '/xing', label: 'Xing', disabled: true },
+  { to: '/stepstone', label: 'StepStone', disabled: true },
+  { to: '/all', label: 'All Jobs', disabled: true },
+  { to: '/applied', label: 'Applied', disabled: false },
+  { to: '/settings', label: 'Settings', disabled: true },
 ];
 
 export default function App() {
@@ -54,33 +54,43 @@ export default function App() {
           <SearchBar />
         </div>
         <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2">
-          {TABS.map((t) => (
-            <NavLink
-              key={t.to}
-              to={t.to}
-              end={t.end}
-              className={({ isActive }) =>
-                `whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                  isActive ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'
-                }`
-              }
-            >
-              {t.label}
-            </NavLink>
-          ))}
+          {TABS.map((t) =>
+            t.disabled ? (
+              <span
+                key={t.to}
+                className="whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium text-slate-300 cursor-not-allowed select-none"
+                title="Coming soon"
+              >
+                {t.label}
+              </span>
+            ) : (
+              <NavLink
+                key={t.to}
+                to={t.to}
+                end={t.end}
+                className={({ isActive }) =>
+                  `whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                    isActive ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                  }`
+                }
+              >
+                {t.label}
+              </NavLink>
+            )
+          )}
         </nav>
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-6">
         <Routes>
-          <Route path="/" element={<Dashboard />} />
+          <Route path="/" element={<Navigate to="/applied" replace />} />
           <Route path="/linkedin" element={<PlatformTab platform="LinkedIn" />} />
           <Route path="/xing" element={<PlatformTab platform="Xing" />} />
           <Route path="/stepstone" element={<PlatformTab platform="StepStone" />} />
           <Route path="/all" element={<AllJobs />} />
           <Route path="/applied" element={<Applied />} />
           <Route path="/settings" element={<Settings />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/applied" replace />} />
         </Routes>
       </main>
     </div>

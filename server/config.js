@@ -21,6 +21,7 @@ export const config = {
   },
   auth: {
     jwtSecret: process.env.JWT_SECRET || 'dev-insecure-secret',
+    username: process.env.APP_USERNAME || '',
     password: process.env.APP_PASSWORD || '',
   },
   applied: {

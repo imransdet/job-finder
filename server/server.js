@@ -10,6 +10,9 @@ import translateRouter from './routes/translate.js';
 import schedulerRouter from './routes/scheduler.js';
 import { startScheduler } from './services/scheduler.js';
 
+// Detect if running as a serverless function (no direct process.argv[1])
+const isServerless = !process.argv[1] || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME;
+
 const app = express();
 
 app.use(
@@ -55,9 +58,14 @@ app.use((err, req, res, next) => {
   });
 });
 
-app.listen(config.port, () => {
-  console.log(`Job Tracker API running on http://localhost:${config.port}`);
-  if (!config.google.sheetId) console.warn('⚠  GOOGLE_SHEET_ID not set');
-  if (!config.zai.apiKey) console.warn('⚠  ZAI_API_KEY not set — scoring & cover letters disabled');
-  startScheduler();
-});
+export default app;
+
+// Only start the server when run directly (not imported as a module for serverless)
+if (!isServerless) {
+  app.listen(config.port, () => {
+    console.log(`Job Tracker API running on http://localhost:${config.port}`);
+    if (!config.google.sheetId) console.warn('⚠  GOOGLE_SHEET_ID not set');
+    if (!config.zai.apiKey) console.warn('⚠  ZAI_API_KEY not set — scoring & cover letters disabled');
+    startScheduler();
+  });
+}

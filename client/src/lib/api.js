@@ -42,7 +42,7 @@ async function request(path, { method = 'GET', body, signal } = {}) {
 
 export const api = {
   health: () => request('/health'),
-  login: (password) => request('/login', { method: 'POST', body: { password } }),
+  login: (username, password) => request('/login', { method: 'POST', body: { username, password } }),
 
   getJobs: () => request('/jobs'),
   getTop5: () => request('/jobs/top5'),
