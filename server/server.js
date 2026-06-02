@@ -1,12 +1,13 @@
 import express from 'express';
 import cors from 'cors';
 import { config } from './config.js';
-import { authMiddleware, login } from './middleware/auth.js';
+import { authMiddleware, apiKeyAuth, login } from './middleware/auth.js';
 import jobsRouter from './routes/jobs.js';
 import profileRouter from './routes/profile.js';
 import appliedRouter from './routes/applied.js';
 import coverLetterRouter from './routes/coverLetter.js';
 import translateRouter from './routes/translate.js';
+import ingestRouter from './routes/ingest.js';
 import schedulerRouter from './routes/scheduler.js';
 import { startScheduler } from './services/scheduler.js';
 
@@ -41,6 +42,8 @@ app.use('/api/profile', authMiddleware, profileRouter);
 app.use('/api/applied', authMiddleware, appliedRouter);
 app.use('/api/cover-letter', authMiddleware, coverLetterRouter);
 app.use('/api/translate', authMiddleware, translateRouter);
+// External ingest — API-key auth (not the UI login), for posting from other systems.
+app.use('/api/ingest', apiKeyAuth, ingestRouter);
 app.use('/api/scheduler', authMiddleware, schedulerRouter);
 
 // 404

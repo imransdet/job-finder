@@ -19,6 +19,20 @@ export function authMiddleware(req, res, next) {
   }
 }
 
+// API-key auth for external ingest endpoints (independent of the UI login).
+// Accepts the key via `x-api-key` header or `Authorization: Bearer <key>`.
+export function apiKeyAuth(req, res, next) {
+  const configured = config.ingest.apiKey;
+  if (!configured) {
+    return res.status(503).json({ error: 'Ingest API is not configured (set INGEST_API_KEY)' });
+  }
+  const provided = req.headers['x-api-key'] || (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  if (provided !== configured) {
+    return res.status(401).json({ error: 'Invalid or missing API key' });
+  }
+  return next();
+}
+
 export function issueToken(name) {
   return jwt.sign({ sub: 'candidate', name: name || 'User' }, config.auth.jwtSecret, { expiresIn: '30d' });
 }

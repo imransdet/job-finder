@@ -24,6 +24,10 @@ export const config = {
     username: process.env.APP_USERNAME || '',
     password: process.env.APP_PASSWORD || '',
   },
+  // Static API key for external systems posting to /api/ingest/*.
+  ingest: {
+    apiKey: process.env.INGEST_API_KEY || '',
+  },
   applied: {
     // How long an already-applied company stays hidden from Dashboard matches before it
     // can resurface, by outcome.

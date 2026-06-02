@@ -115,6 +115,31 @@ curl -X POST http://localhost:3001/api/cover-letter \
 - **Global search** in the header across all jobs, opening a job card in a modal.
 - **Cover letters** generated via z.ai, editable, exported to a single-page A4 PDF (jsPDF).
 
+### External ingest API (add applied jobs from another system)
+
+`POST /api/ingest/applied` lets an external system record an application. It is protected by
+a static API key (`INGEST_API_KEY`), **not** the UI login, passed via the `x-api-key` header.
+
+```bash
+curl -X POST https://myjobtracker0.netlify.app/api/ingest/applied \
+  -H 'Content-Type: application/json' \
+  -H 'x-api-key: YOUR_INGEST_API_KEY' \
+  -d '{
+    "Job Title": "Senior SDET",
+    "Company": "Acme GmbH",
+    "Platform": "LinkedIn",
+    "Date Applied": "02/06/2026"
+  }'
+```
+
+- Accepts spec-cased keys (`Job Title`, `Company`, `Platform`, `Date Applied`) or
+  camelCase (`title`/`jobTitle`, `company`, `platform`, `dateApplied`/`date`).
+- `Job Title` and `Company` are required; `Date Applied` accepts ISO / `DD/MM/YYYY` /
+  `DD.MM.YY` and defaults to today; `outcome` defaults to `Pending`.
+- **Idempotent**: a repeat post of the same company + title returns `{ duplicate: true }`
+  instead of adding a second row.
+- Set `INGEST_API_KEY` in the server/Netlify environment to enable (returns 503 if unset).
+
 ### Already-applied cooldown (re-apply window)
 
 The `Applied` tab merges the app's Applied Log with the imported `already-appled` history.
