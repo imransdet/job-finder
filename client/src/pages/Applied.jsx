@@ -38,6 +38,13 @@ export default function Applied() {
     return { total, interviews, pending, rate };
   }, [applied]);
 
+  // Split filtered into active (non-rejected) and rejected groups
+  const { activeEntries, rejectedEntries } = useMemo(() => {
+    const activeEntries = filtered.filter((a) => (a.outcome || 'Pending') !== 'Rejected');
+    const rejectedEntries = filtered.filter((a) => (a.outcome || 'Pending') === 'Rejected');
+    return { activeEntries, rejectedEntries };
+  }, [filtered]);
+
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
@@ -65,7 +72,7 @@ export default function Applied() {
         />
         {search.trim() && (
           <p className="mt-1 text-xs text-slate-400">
-            {filtered.length} match{filtered.length === 1 ? '' : 'es'} for “{search.trim()}”
+            {filtered.length} match{filtered.length === 1 ? '' : 'es'} for "{search.trim()}"
           </p>
         )}
       </div>
@@ -79,11 +86,31 @@ export default function Applied() {
         ) : filtered.length === 0 ? (
           <EmptyState title="No matching companies" hint="Try a different search term." />
         ) : (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {filtered.map((entry, i) => (
-              <AppliedCard key={`${entry.id}-${i}`} entry={entry} />
-            ))}
-          </div>
+          <>
+            {/* Active entries: normal grid */}
+            {activeEntries.length > 0 && (
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                {activeEntries.map((entry, i) => (
+                  <AppliedCard key={`${entry.id}-${i}`} entry={entry} />
+                ))}
+              </div>
+            )}
+
+            {/* Rejected entries: compact list view */}
+            {rejectedEntries.length > 0 && (
+              <div className="mt-6">
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-red-600">
+                  <span className="inline-block h-2 w-2 rounded-full bg-red-400"></span>
+                  Rejected ({rejectedEntries.length})
+                </h3>
+                <div className="flex flex-col gap-2">
+                  {rejectedEntries.map((entry, i) => (
+                    <AppliedCard key={`${entry.id}-${i}`} entry={entry} />
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
         )
       )}
     </div>

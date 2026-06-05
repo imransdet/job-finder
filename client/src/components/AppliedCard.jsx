@@ -11,6 +11,7 @@ export default function AppliedCard({ entry }) {
   const [outcome, setOutcome] = useState(entry.outcome || 'Pending');
   const [notes, setNotes] = useState(entry.notes || '');
 
+  const isRejected = outcome === 'Rejected';
   const dirty = outcome !== (entry.outcome || 'Pending') || notes !== (entry.notes || '');
 
   const save = () => {
@@ -26,8 +27,37 @@ export default function AppliedCard({ entry }) {
   const NoData = () => <span className="text-slate-400">No data</span>;
   const isLegacy = entry.editable === false;
 
+  // Rejected entries: compact list-row style with red tint
+  if (isRejected && !dirty) {
+    return (
+      <div className="card border-l-4 border-l-red-400 bg-red-50/60 p-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            {/* Colored thumbnail indicator */}
+            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md bg-red-200 text-red-700 text-xs font-bold">
+              R
+            </div>
+            <div className="min-w-0">
+              <h3 className="truncate font-semibold text-slate-900 text-sm">{entry.title || <NoData />}</h3>
+              <p className="truncate text-xs text-slate-600">{entry.company}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {entry.platform ? (
+              <span className={`badge text-xs ${platformColor(entry.platform)}`}>{entry.platform}</span>
+            ) : (
+              <span className="badge bg-slate-100 text-slate-400 text-xs">{isLegacy ? 'Imported' : 'Other'}</span>
+            )}
+            <span className="badge bg-red-100 text-red-700 text-xs">Rejected</span>
+            <span className="text-xs text-slate-400">{entry.dateApplied || ''}</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="card p-4">
+    <div className={`card p-4 ${isRejected ? 'border-l-4 border-l-red-400 bg-red-50/40' : ''}`}>
       <div className="flex items-start justify-between gap-2">
         <div>
           <h3 className="font-semibold text-slate-900">{entry.title || <NoData />}</h3>
@@ -48,7 +78,7 @@ export default function AppliedCard({ entry }) {
           <div>
             <p className="mb-1 text-xs font-medium text-slate-500">Outcome</p>
             {entry.outcome ? (
-              <span className="badge bg-rose-100 text-rose-700">
+              <span className={`badge ${isRejected ? 'bg-red-100 text-red-700' : 'bg-rose-100 text-rose-700'}`}>
                 {entry.outcome}
                 {entry.assumed ? ' (assumed)' : ''}
               </span>
@@ -72,10 +102,13 @@ export default function AppliedCard({ entry }) {
                 ))}
               </select>
             </div>
-            <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-medium text-slate-500">Notes</label>
-              <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} />
-            </div>
+            {/* Hide notes field when outcome is Rejected */}
+            {!isRejected && (
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-medium text-slate-500">Notes</label>
+                <input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} />
+              </div>
+            )}
           </div>
 
           <div className="mt-3 flex justify-end">

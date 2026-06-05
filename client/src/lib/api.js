@@ -57,6 +57,17 @@ export const api = {
   addApplied: (payload) => request('/applied', { method: 'POST', body: payload }),
   updateApplied: (id, payload) => request(`/applied/${encodeURIComponent(id)}`, { method: 'PUT', body: payload }),
 
+  getTopMatches: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.page) qs.set('page', params.page);
+    if (params.search) qs.set('search', params.search);
+    if (params.location) qs.set('location', params.location);
+    if (params.remote) qs.set('remote', 'true');
+    const query = qs.toString();
+    return request(`/top-matches${query ? `?${query}` : ''}`);
+  },
+  applyTopMatch: (id, payload) => request(`/top-matches/${encodeURIComponent(id)}/apply`, { method: 'POST', body: payload }),
+
   generateCoverLetter: (payload) => request('/cover-letter', { method: 'POST', body: payload }),
   translate: (text) => request('/translate', { method: 'POST', body: { text } }),
 };

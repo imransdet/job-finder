@@ -7,6 +7,7 @@ import { Spinner } from './components/States.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import PlatformTab from './pages/PlatformTab.jsx';
 import AllJobs from './pages/AllJobs.jsx';
+import TopMatches from './pages/TopMatches.jsx';
 import Applied from './pages/Applied.jsx';
 import Settings from './pages/Settings.jsx';
 
@@ -16,6 +17,7 @@ const TABS = [
   { to: '/xing', label: 'Xing', disabled: true },
   { to: '/stepstone', label: 'StepStone', disabled: true },
   { to: '/all', label: 'All Jobs', disabled: true },
+  { to: '/top-matches', label: 'Top Matches', disabled: false },
   { to: '/applied', label: 'Applied', disabled: false },
   { to: '/settings', label: 'Settings', disabled: true },
 ];
@@ -88,6 +90,7 @@ export default function App() {
           <Route path="/xing" element={<PlatformTab platform="Xing" />} />
           <Route path="/stepstone" element={<PlatformTab platform="StepStone" />} />
           <Route path="/all" element={<AllJobs />} />
+          <Route path="/top-matches" element={<TopMatches />} />
           <Route path="/applied" element={<Applied />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/applied" replace />} />
