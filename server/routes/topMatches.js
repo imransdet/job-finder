@@ -24,20 +24,30 @@ router.get('/', async (req, res, next) => {
     }
 
     const data = await response.json();
-    let jobs = (data.data || []).map((job) => ({
-      id: job.slug || `ext-${job.id}`,
-      title: job.title || '',
-      company: job.company_name || '',
-      url: job.url || '',
-      location: job.location || '',
-      remote: job.remote || false,
-      workplace: job.remote ? 'Remote' : (job.location || '').toLowerCase().includes('hybrid') ? 'Hybrid' : 'On-site',
-      employmentType: job.employment_type || '',
-      salary: job.salary || '',
-      posted: job.created_at || '',
-      description: job.description || '',
-      tags: job.tags || [],
-      source: 'Arbeitnow',
+    let jobs = (data.data || []).map((job) => {
+      const allText = `${job.location || ''} ${(job.tags || []).join(' ')} ${job.title || ''} ${job.description || ''}`.toLowerCase();
+      let workplace = 'On-site';
+      if (job.remote || allText.includes('remote')) {
+        workplace = 'Remote';
+      }
+      if (allText.includes('hybrid')) {
+        workplace = 'Hybrid';
+      }
+      return {
+        id: job.slug || `ext-${job.id}`,
+        title: job.title || '',
+        company: job.company_name || '',
+        url: job.url || '',
+        location: job.location || '',
+        remote: job.remote || false,
+        workplace,
+        employmentType: job.employment_type || '',
+        salary: job.salary || '',
+        posted: job.created_at || '',
+        description: job.description || '',
+        tags: job.tags || [],
+        source: 'Arbeitnow',
+      };
     }));
 
     // Client-side filtering by search term
