@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Routes, Route, NavLink, Navigate } from 'react-router-dom';
 import { api, getToken } from './lib/api.js';
-import SearchBar from './components/SearchBar.jsx';
 import Login from './components/Login.jsx';
 import { Spinner } from './components/States.jsx';
 import Dashboard from './pages/Dashboard.jsx';
@@ -53,7 +52,6 @@ export default function App() {
           <div className="flex items-center gap-2">
             <span className="text-lg font-bold text-brand-600">🎯 Job Tracker</span>
           </div>
-          <SearchBar />
         </div>
         <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2">
           {TABS.map((t) =>

@@ -64,6 +64,20 @@ export default function Applied() {
       </div>
 
 
+      <div className="mb-4">
+        <input
+          className="input"
+          placeholder="Search by company name…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        {search.trim() && (
+          <p className="mt-1 text-xs text-slate-400">
+            {filtered.length} match{filtered.length === 1 ? '' : 'es'} for "{search.trim()}"
+          </p>
+        )}
+      </div>
+
       {data?.meta?.stale && <StaleBanner updatedAt={data.meta.updatedAt} />}
       {isLoading && <Spinner />}
       {isError && <ErrorState error={error} onRetry={refetch} />}
