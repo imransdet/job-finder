@@ -48,7 +48,7 @@ router.get('/', async (req, res, next) => {
         tags: job.tags || [],
         source: 'Arbeitnow',
       };
-    }));
+    });
 
     // Client-side filtering by search term
     if (search) {
