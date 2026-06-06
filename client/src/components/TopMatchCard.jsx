@@ -1,51 +1,37 @@
 import { useState } from 'react';
-import { useApplyTopMatch } from '../hooks/useTopMatches.js';
+import { useAddApplied } from '../hooks/useApplied.js';
 import { useToast } from './Toast.jsx';
 
-export default function TopMatchCard({ job }) {
+function scoreColor(score) {
+  if (score == null) return 'bg-slate-100 text-slate-500';
+  if (score >= 80) return 'bg-emerald-100 text-emerald-700';
+  if (score >= 60) return 'bg-amber-100 text-amber-700';
+  if (score >= 40) return 'bg-orange-100 text-orange-700';
+  return 'bg-rose-100 text-rose-700';
+}
+
+function platformFromUrl(url) {
+  const u = (url || '').toLowerCase();
+  if (u.includes('linkedin')) return 'LinkedIn';
+  if (u.includes('xing')) return 'Xing';
+  if (u.includes('stepstone')) return 'StepStone';
+  if (u.includes('arbeitnow')) return 'Arbeitnow';
+  return 'Other';
+}
+
+export default function TopMatchCard({ job, isArchived, onArchive, onUnarchive }) {
   const toast = useToast();
-  const applyMut = useApplyTopMatch();
+  const addMut = useAddApplied();
   const [applied, setApplied] = useState(false);
-
-  const formatDate = (iso) => {
-    if (!iso) return null;
-    const d = new Date(iso);
-    if (isNaN(d)) return iso;
-    const diffMs = Date.now() - d.getTime();
-    const mins = Math.round(diffMs / 60000);
-    let rel;
-    if (mins < 1) rel = 'just now';
-    else if (mins < 60) rel = `${mins}m ago`;
-    else if (mins < 60 * 24) rel = `${Math.round(mins / 60)}h ago`;
-    else if (mins < 60 * 24 * 30) rel = `${Math.round(mins / (60 * 24))}d ago`;
-    else rel = `${Math.round(mins / (60 * 24 * 30))}mo ago`;
-    return {
-      abs: d.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' }),
-      rel,
-    };
-  };
-
-  const posted = formatDate(job.posted);
+  const platform = platformFromUrl(job.url);
 
   const handleApply = () => {
-    applyMut.mutate(
-      {
-        id: job.id,
-        payload: {
-          title: job.title,
-          company: job.company,
-          url: job.url,
-          location: job.location,
-          workplace: job.workplace,
-          employmentType: job.employmentType,
-          salary: job.salary,
-          source: job.source || 'Arbeitnow',
-        },
-      },
+    addMut.mutate(
+      { company: job.company, title: job.title, platform },
       {
         onSuccess: () => {
           setApplied(true);
-          toast.success(`"${job.title}" moved to Applied`);
+          toast.success(`"${job.title}" added to Applied`);
         },
         onError: (e) => toast.error(e.message),
       }
@@ -53,19 +39,20 @@ export default function TopMatchCard({ job }) {
   };
 
   return (
-    <div className={`card p-4 ${applied ? 'opacity-60' : ''}`}>
-      {/* Header: Source badge + Posted date */}
+    <div className={`card p-4 ${isArchived ? 'opacity-60' : ''}`}>
+      {/* Header: rank + match score + posted */}
       <div className="flex items-center justify-between gap-2">
-        <span className="badge bg-indigo-600 text-white">{job.source || 'Arbeitnow'}</span>
-        {posted && (
-          <span className="text-right text-xs text-slate-400" title={`Posted ${posted.abs}`}>
-            <span className="block font-medium text-slate-500">Posted {posted.rel}</span>
-            <span className="block">{posted.abs}</span>
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {job.rank != null && <span className="badge bg-slate-800 text-white">#{job.rank}</span>}
+          {job.matchScore != null && (
+            <span className={`badge ${scoreColor(job.matchScore)}`}>{job.matchScore}% match</span>
+          )}
+          <span className="badge bg-indigo-50 text-indigo-700">{platform}</span>
+        </div>
+        {job.posted && <span className="text-xs text-slate-400">Posted {job.posted}</span>}
       </div>
 
-      {/* Title + Company + Location */}
+      {/* Title + company + location */}
       <h3 className="mt-2 text-lg font-bold leading-tight text-slate-900">
         {job.url ? (
           <a href={job.url} target="_blank" rel="noopener noreferrer" className="hover:text-brand-600 hover:underline">
@@ -81,25 +68,32 @@ export default function TopMatchCard({ job }) {
         {job.location && <span className="font-medium text-brand-600">📍 {job.location}</span>}
       </p>
 
-      {/* Tags: Workplace, Employment Type, Salary */}
+      {/* Tags: workplace, type, salary */}
       <div className="mt-2 flex flex-wrap gap-1.5">
         {job.workplace && (
-          <span className={`badge ${job.workplace === 'Remote' ? 'bg-emerald-50 text-emerald-700' : job.workplace === 'Hybrid' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>
+          <span
+            className={`badge ${
+              job.workplace === 'Remote'
+                ? 'bg-emerald-50 text-emerald-700'
+                : job.workplace === 'Hybrid'
+                ? 'bg-amber-50 text-amber-700'
+                : 'bg-slate-100 text-slate-600'
+            }`}
+          >
             {job.workplace}
           </span>
         )}
         {job.employmentType && <span className="badge bg-indigo-50 text-indigo-700">{job.employmentType}</span>}
         {job.salary && <span className="badge bg-emerald-50 text-emerald-700">💶 {job.salary}</span>}
+        {job.foundVia && <span className="badge bg-slate-100 text-slate-500">via {job.foundVia}</span>}
       </div>
 
-      {/* Tags from external source */}
-      {job.tags && job.tags.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1">
-          {job.tags.slice(0, 8).map((tag, i) => (
-            <span key={i} className="tag bg-slate-100 text-slate-600">{tag}</span>
-          ))}
-          {job.tags.length > 8 && <span className="tag bg-slate-100 text-slate-400">+{job.tags.length - 8}</span>}
-        </div>
+      {/* Match reason */}
+      {job.matchReason && (
+        <details className="mt-3 text-xs text-slate-500">
+          <summary className="cursor-pointer select-none font-medium text-slate-600">Why this matches</summary>
+          <p className="mt-1 leading-relaxed">{job.matchReason}</p>
+        </details>
       )}
 
       {/* Actions */}
@@ -109,24 +103,25 @@ export default function TopMatchCard({ job }) {
             Applied ✓
           </button>
         ) : (
-          <button
-            className="btn-primary flex items-center gap-1.5"
-            onClick={handleApply}
-            disabled={applyMut.isPending}
-          >
-            {applyMut.isPending ? 'Moving…' : '✓ Applied'}
+          <button className="btn-primary" onClick={handleApply} disabled={addMut.isPending}>
+            {addMut.isPending ? 'Adding…' : '✓ Mark Applied'}
           </button>
         )}
 
         {job.url && (
-          <a
-            href={job.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-secondary inline-flex items-center gap-1"
-          >
+          <a href={job.url} target="_blank" rel="noopener noreferrer" className="btn-secondary inline-flex items-center gap-1">
             View Job ↗
           </a>
+        )}
+
+        {isArchived ? (
+          <button className="btn-ghost" onClick={() => onUnarchive(job.id)}>
+            ↩ Unarchive
+          </button>
+        ) : (
+          <button className="btn-ghost" onClick={() => onArchive(job.id)}>
+            🗄 Archive
+          </button>
         )}
       </div>
     </div>

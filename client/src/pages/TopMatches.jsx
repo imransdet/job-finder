@@ -1,39 +1,69 @@
-import { useState, useCallback } from 'react';
+import { useState, useMemo } from 'react';
 import { useTopMatches } from '../hooks/useTopMatches.js';
+import { useArchive } from '../hooks/useArchive.js';
 import TopMatchCard from '../components/TopMatchCard.jsx';
 import { Spinner, ErrorState, EmptyState } from '../components/States.jsx';
 
+function freshness(iso) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (isNaN(d)) return null;
+  const mins = Math.round((Date.now() - d.getTime()) / 60000);
+  let rel;
+  if (mins < 1) rel = 'just now';
+  else if (mins < 60) rel = `${mins}m ago`;
+  else if (mins < 60 * 24) rel = `${Math.round(mins / 60)}h ago`;
+  else rel = `${Math.round(mins / (60 * 24))}d ago`;
+  return `${rel} · ${d.toLocaleString()}`;
+}
+
 export default function TopMatches() {
+  const { data, isLoading, isError, error, refetch, isFetching } = useTopMatches();
+  const { archived, archive, unarchive, isArchived } = useArchive();
+
   const [search, setSearch] = useState('');
   const [location, setLocation] = useState('');
   const [remoteOnly, setRemoteOnly] = useState(false);
-  const [page, setPage] = useState(1);
+  const [showArchived, setShowArchived] = useState(false);
 
-  const params = {};
-  if (page > 1) params.page = page;
-  if (search.trim()) params.search = search.trim();
-  if (location.trim()) params.location = location.trim();
-  if (remoteOnly) params.remote = true;
-
-  const { data, isLoading, isError, error, refetch } = useTopMatches(params);
-  const jobs = data?.jobs || [];
+  const allJobs = data?.jobs || [];
   const meta = data?.meta || {};
 
-  const handleSearch = useCallback((e) => {
-    e.preventDefault();
-    setPage(1);
-    refetch();
-  }, [refetch]);
+  const filtered = useMemo(() => {
+    return allJobs.filter((job) => {
+      const isArc = archived.has(job.id);
+      if (showArchived ? !isArc : isArc) return false;
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        const hay = `${job.title} ${job.company} ${job.matchReason || ''} ${job.foundVia || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (location.trim() && !(job.location || '').toLowerCase().includes(location.toLowerCase())) return false;
+      if (remoteOnly && job.workplace !== 'Remote') return false;
+      return true;
+    });
+  }, [allJobs, archived, showArchived, search, location, remoteOnly]);
+
+  const archivedCount = allJobs.filter((j) => archived.has(j.id)).length;
 
   return (
     <div>
-      <div className="mb-4">
-        <h2 className="text-xl font-bold">Top Matches</h2>
-        <p className="text-sm text-slate-500">Jobs from external sources — apply to move them to your Applied list</p>
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold">Top Matches</h2>
+          <p className="text-sm text-slate-500">
+            AI-scored jobs from the daily feed
+            {meta.location ? ` · ${meta.location}` : ''}
+            {meta.generatedAt ? ` · updated ${freshness(meta.generatedAt)}` : ''}
+          </p>
+        </div>
+        <button className="btn-secondary whitespace-nowrap" onClick={() => refetch()} disabled={isFetching}>
+          {isFetching ? 'Refreshing…' : '↻ Refresh'}
+        </button>
       </div>
 
       {/* Filters */}
-      <form onSubmit={handleSearch} className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end">
         <div className="flex-1">
           <label className="mb-1 block text-xs font-medium text-slate-500">Search</label>
           <input
@@ -52,63 +82,57 @@ export default function TopMatches() {
             onChange={(e) => setLocation(e.target.value)}
           />
         </div>
-        <div className="flex items-center gap-2 pb-1">
-          <label className="flex items-center gap-1.5 text-sm text-slate-600 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={remoteOnly}
-              onChange={(e) => setRemoteOnly(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-            />
-            Remote only
-          </label>
-        </div>
-        <button type="submit" className="btn-primary whitespace-nowrap">
-          Search
-        </button>
-      </form>
+        <label className="flex items-center gap-1.5 pb-2 text-sm text-slate-600 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={remoteOnly}
+            onChange={(e) => setRemoteOnly(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+          />
+          Remote only
+        </label>
+      </div>
 
-      {/* Loading / Error / Empty states */}
-      {isLoading && <Spinner />}
+      {/* Active / Archived toggle */}
+      <div className="mb-4 inline-flex overflow-hidden rounded-md border border-slate-300 text-sm">
+        <button
+          className={`px-3 py-1.5 ${!showArchived ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
+          onClick={() => setShowArchived(false)}
+        >
+          Active
+        </button>
+        <button
+          className={`px-3 py-1.5 ${showArchived ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
+          onClick={() => setShowArchived(true)}
+        >
+          Archived ({archivedCount})
+        </button>
+      </div>
+
+      {isLoading && <Spinner label="Loading top matches…" />}
       {isError && <ErrorState error={error} onRetry={refetch} />}
       {data && !isLoading && (
-        jobs.length === 0 ? (
-          <EmptyState title="No jobs found" hint="Try adjusting your search filters." />
+        filtered.length === 0 ? (
+          <EmptyState
+            title={showArchived ? 'No archived jobs' : 'No matching jobs'}
+            hint={showArchived ? 'Archived jobs will appear here.' : 'Try adjusting the filters, or check back after the next daily run.'}
+          />
         ) : (
           <>
             <p className="mb-3 text-xs text-slate-400">
-              Showing {jobs.length} job{jobs.length === 1 ? '' : 's'}
-              {meta.total > jobs.length ? ` (page ${meta.page} of ${meta.totalPages})` : ''}
-              {' '}from {meta.source || 'Arbeitnow'}
+              {filtered.length} {showArchived ? 'archived' : 'active'} job{filtered.length === 1 ? '' : 's'}
             </p>
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {jobs.map((job) => (
-                <TopMatchCard key={job.id} job={job} />
+              {filtered.map((job) => (
+                <TopMatchCard
+                  key={job.id}
+                  job={job}
+                  isArchived={isArchived(job.id)}
+                  onArchive={archive}
+                  onUnarchive={unarchive}
+                />
               ))}
             </div>
-
-            {/* Pagination */}
-            {meta.totalPages > 1 && (
-              <div className="mt-6 flex items-center justify-center gap-3">
-                <button
-                  className="btn-ghost"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                >
-                  ← Prev
-                </button>
-                <span className="text-sm text-slate-500">
-                  Page {meta.page || page} of {meta.totalPages}
-                </span>
-                <button
-                  className="btn-ghost"
-                  disabled={page >= meta.totalPages}
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  Next →
-                </button>
-              </div>
-            )}
           </>
         )
       )}
