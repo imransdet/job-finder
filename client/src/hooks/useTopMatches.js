@@ -1,21 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
+import { api } from '../lib/api.js';
 
-// Public, read-only feed (GitHub Pages). No auth/headers required.
-const TOP_MATCHES_URL = 'https://imransdet.github.io/job-finder/top-matches.json';
-
+// Reads the latest feed from our own backend (stored in Google Sheets after the daily
+// pipeline pushes it to POST /api/ingest/top-matches). Same-origin — no CORS, stays private.
 export function useTopMatches() {
   return useQuery({
     queryKey: ['topMatches'],
     queryFn: async () => {
-      const res = await fetch(TOP_MATCHES_URL, { cache: 'no-cache' });
-      if (res.status === 404) {
-        throw new Error('The top-matches feed is not published yet (404). Enable GitHub Pages and run the pipeline once.');
-      }
-      if (!res.ok) throw new Error(`Failed to load top matches (HTTP ${res.status})`);
-      const data = await res.json();
+      const data = await api.getTopMatches();
       const jobs = (data.jobs || []).map((j, i) => ({
         ...j,
-        // Stable id for archiving / keys (prefer URL).
         id: j.url || `${(j.company || '').toLowerCase()}::${(j.title || '').toLowerCase()}::${j.rank ?? i}`,
       }));
       return {
@@ -28,7 +22,7 @@ export function useTopMatches() {
         },
       };
     },
-    staleTime: 30 * 60 * 1000, // feed updates ~once/day
+    staleTime: 30 * 60 * 1000,
     refetchOnWindowFocus: false,
   });
 }

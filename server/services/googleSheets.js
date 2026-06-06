@@ -583,6 +583,52 @@ export async function getAppliedJobIds() {
   return new Set(applied.map((a) => String(a.id).trim()).filter(Boolean));
 }
 
+// ---- Key/value app state (e.g. pushed Top Matches feed) -----------------
+
+export async function setAppState(key, value) {
+  const tab = SHEETS.APPSTATE;
+  await ensureSheet(tab, ['Key', 'Value']);
+  const rows = await readValuesSafe(tab);
+  const offset = rows.findIndex((r, i) => i > 0 && String(r[0] ?? '').trim() === key);
+  const str = typeof value === 'string' ? value : JSON.stringify(value);
+  if (offset >= 0) {
+    await updateRange(`${tab}!B${offset + 1}`, [[str]]);
+  } else {
+    await appendRow(tab, [key, str]);
+  }
+}
+
+export async function getAppState(key) {
+  const rows = await readValuesSafe(SHEETS.APPSTATE);
+  const row = rows.find((r, i) => i > 0 && String(r[0] ?? '').trim() === key);
+  return row ? row[1] ?? null : null;
+}
+
+const TOP_MATCHES_KEY = 'topMatches';
+
+// Store the daily Top Matches feed (pushed by the external pipeline).
+export async function saveTopMatches(feed) {
+  const payload = {
+    generatedAt: feed.generatedAt || new Date().toISOString(),
+    location: feed.location || '',
+    sincePeriod: feed.sincePeriod || '',
+    count: Array.isArray(feed.jobs) ? feed.jobs.length : 0,
+    jobs: feed.jobs || [],
+  };
+  await setAppState(TOP_MATCHES_KEY, JSON.stringify(payload));
+  return payload;
+}
+
+export async function getTopMatchesFeed() {
+  const raw = await getAppState(TOP_MATCHES_KEY);
+  if (!raw) return { generatedAt: null, location: '', jobs: [] };
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return { generatedAt: null, location: '', jobs: [] };
+  }
+}
+
 // ---- Legacy applied history (already-appled tab) ------------------------
 
 const LEGACY_FIELDS = { company: 'Company Name', position: 'Position', date: 'Application Data' };

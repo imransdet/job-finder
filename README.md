@@ -140,6 +140,23 @@ curl -X POST https://myjobtracker0.netlify.app/api/ingest/applied \
   instead of adding a second row.
 - Set `INGEST_API_KEY` in the server/Netlify environment to enable (returns 503 if unset).
 
+### Top Matches feed (push from the pipeline)
+
+The Top Matches page reads from our own backend (no public hosting / GitHub Pages needed).
+The daily pipeline pushes the feed JSON to the API-key-protected ingest endpoint; the app
+stores it in the `AppState` sheet and serves it at `GET /api/top-matches`.
+
+```bash
+# Pipeline step — push the generated feed (same INGEST_API_KEY as applied ingest):
+curl -X POST https://myjobtracker0.netlify.app/api/ingest/top-matches \
+  -H 'Content-Type: application/json' \
+  -H 'x-api-key: YOUR_INGEST_API_KEY' \
+  --data @top-matches.json
+```
+
+The body is the full feed shape `{ generatedAt, location, sincePeriod, count, jobs: [...] }`.
+Each push replaces the previous feed. The app fetches it same-origin (no CORS).
+
 ### Already-applied cooldown (re-apply window)
 
 The `Applied` tab merges the app's Applied Log with the imported `already-appled` history.

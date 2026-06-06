@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { createHash } from 'node:crypto';
-import { appendApplied, getAppliedLog } from '../services/googleSheets.js';
+import { appendApplied, getAppliedLog, saveTopMatches } from '../services/googleSheets.js';
 import { invalidate } from '../middleware/cache.js';
 
 const router = Router();
@@ -56,6 +56,22 @@ router.post('/applied', async (req, res, next) => {
     invalidate('applied:all');
 
     res.status(201).json({ ok: true, entry });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/ingest/top-matches — receive the daily Top Matches feed from the pipeline.
+// Body: the full feed JSON { generatedAt, location, sincePeriod, count, jobs: [...] }.
+router.post('/top-matches', async (req, res, next) => {
+  try {
+    const feed = req.body || {};
+    if (!Array.isArray(feed.jobs)) {
+      return res.status(400).json({ error: 'Body must be the feed JSON with a "jobs" array' });
+    }
+    const saved = await saveTopMatches(feed);
+    invalidate('topmatches:feed');
+    res.status(201).json({ ok: true, count: saved.count, generatedAt: saved.generatedAt });
   } catch (err) {
     next(err);
   }

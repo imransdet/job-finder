@@ -54,6 +54,8 @@ export const SHEETS = {
   APPLIED: process.env.SHEET_APPLIED || 'Applied Log',
   // Pre-existing manually-maintained applied history (Company Name, Position, Application Data).
   LEGACY_APPLIED: process.env.SHEET_LEGACY_APPLIED || 'already-appled',
+  // Simple key/value store for app state (e.g. the pushed Top Matches feed).
+  APPSTATE: process.env.SHEET_APPSTATE || 'AppState',
 };
 
 // Platform label assigned to jobs ingested from the RAW scraper tab.
