@@ -18,7 +18,7 @@ const TABS = [
   { to: '/stepstone', label: 'StepStone', hidden: true },
   { to: '/all', label: 'All Jobs', hidden: true },
   { to: '/top-matches', label: 'Top Matches' },
-  { to: '/applied', label: 'Applied', hidden: true },
+  { to: '/applied', label: 'Applied' },
   { to: '/settings', label: 'Settings', hidden: true },
 ];
 
