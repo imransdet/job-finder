@@ -56,6 +56,8 @@ export const SHEETS = {
   LEGACY_APPLIED: process.env.SHEET_LEGACY_APPLIED || 'already-appled',
   // Simple key/value store for app state (e.g. the pushed Top Matches feed).
   APPSTATE: process.env.SHEET_APPSTATE || 'AppState',
+  // AI-scored top matches written directly to the sheet by the pipeline.
+  TOP_MATCHES: process.env.SHEET_TOP_MATCHES || 'xing-raw-data',
 };
 
 // Platform label assigned to jobs ingested from the RAW scraper tab.

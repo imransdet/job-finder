@@ -629,6 +629,71 @@ export async function getTopMatchesFeed() {
   }
 }
 
+// Read AI-scored top matches directly from the sheet (written by the pipeline).
+const TOP_MATCH_FIELDS = {
+  matchScore: 'Match Score',
+  matchReason: 'Match Reason',
+  title: 'Title',
+  company: 'Company',
+  location: 'Location',
+  workplace: 'Workplace',
+  employmentType: 'Employment Type',
+  salary: 'Salary',
+  posted: 'Posted',
+  url: 'URL',
+  description: 'Description',
+  foundVia: 'Found Via (search terms)',
+  scrapedAt: 'Scraped At',
+};
+
+export async function getTopMatchesFromSheet() {
+  const rows = await readValuesSafe(SHEETS.TOP_MATCHES);
+  if (rows.length < 2) return { generatedAt: null, location: '', count: 0, jobs: [] };
+  const idx = buildHeaderIndex(rows[0]);
+  const get = (row, f) => {
+    const c = idx[TOP_MATCH_FIELDS[f].toLowerCase()];
+    return c != null ? row[c] ?? '' : '';
+  };
+
+  let latest = 0;
+  const jobs = rows
+    .slice(1)
+    .filter((r) => get(r, 'title') || get(r, 'company'))
+    .map((row) => {
+      const scrapedAt = get(row, 'scrapedAt');
+      const t = Date.parse(scrapedAt);
+      if (!isNaN(t)) latest = Math.max(latest, t);
+      const scoreRaw = get(row, 'matchScore');
+      return {
+        matchScore: scoreRaw === '' ? null : Number(scoreRaw),
+        matchReason: get(row, 'matchReason'),
+        title: get(row, 'title'),
+        company: get(row, 'company'),
+        location: get(row, 'location'),
+        workplace: get(row, 'workplace'),
+        employmentType: get(row, 'employmentType'),
+        salary: get(row, 'salary'),
+        posted: get(row, 'posted'),
+        url: get(row, 'url'),
+        description: get(row, 'description'),
+        foundVia: get(row, 'foundVia'),
+      };
+    });
+
+  // Rank by match score (highest first).
+  jobs.sort((a, b) => (b.matchScore ?? -1) - (a.matchScore ?? -1));
+  jobs.forEach((j, i) => {
+    j.rank = i + 1;
+  });
+
+  return {
+    generatedAt: latest ? new Date(latest).toISOString() : null,
+    location: '',
+    count: jobs.length,
+    jobs,
+  };
+}
+
 // ---- Legacy applied history (already-appled tab) ------------------------
 
 const LEGACY_FIELDS = { company: 'Company Name', position: 'Position', date: 'Application Data' };

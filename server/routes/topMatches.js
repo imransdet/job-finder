@@ -1,14 +1,14 @@
 import { Router } from 'express';
-import { appendApplied, getTopMatchesFeed } from '../services/googleSheets.js';
+import { appendApplied, getTopMatchesFromSheet } from '../services/googleSheets.js';
 import { cached, invalidate } from '../middleware/cache.js';
 
 const router = Router();
 
-// GET /api/top-matches — return the latest feed pushed by the external pipeline
-// (stored in the AppState sheet). Cached 10 min, stale-on-error.
+// GET /api/top-matches — AI-scored top matches read from the sheet (xing-raw-data),
+// ranked by match score. Cached 10 min, stale-on-error.
 router.get('/', async (req, res, next) => {
   try {
-    const { data } = await cached('topmatches:feed', getTopMatchesFeed, 10 * 60 * 1000);
+    const { data } = await cached('topmatches:feed', getTopMatchesFromSheet, 10 * 60 * 1000);
     res.json(data || { generatedAt: null, jobs: [] });
   } catch (err) {
     next(err);
