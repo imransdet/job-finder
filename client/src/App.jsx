@@ -10,15 +10,16 @@ import TopMatches from './pages/TopMatches.jsx';
 import Applied from './pages/Applied.jsx';
 import Settings from './pages/Settings.jsx';
 
+// Only Top Matches is shown for now; the rest are hidden from the nav (routes still exist).
 const TABS = [
-  { to: '/', label: 'Dashboard', end: true, disabled: true },
-  { to: '/linkedin', label: 'LinkedIn', disabled: true },
-  { to: '/xing', label: 'Xing', disabled: true },
-  { to: '/stepstone', label: 'StepStone', disabled: true },
-  { to: '/all', label: 'All Jobs', disabled: true },
-  { to: '/top-matches', label: 'Top Matches', disabled: false },
-  { to: '/applied', label: 'Applied', disabled: false },
-  { to: '/settings', label: 'Settings', disabled: true },
+  { to: '/', label: 'Dashboard', end: true, hidden: true },
+  { to: '/linkedin', label: 'LinkedIn', hidden: true },
+  { to: '/xing', label: 'Xing', hidden: true },
+  { to: '/stepstone', label: 'StepStone', hidden: true },
+  { to: '/all', label: 'All Jobs', hidden: true },
+  { to: '/top-matches', label: 'Top Matches' },
+  { to: '/applied', label: 'Applied', hidden: true },
+  { to: '/settings', label: 'Settings', hidden: true },
 ];
 
 export default function App() {
@@ -54,36 +55,26 @@ export default function App() {
           </div>
         </div>
         <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 pb-2">
-          {TABS.map((t) =>
-            t.disabled ? (
-              <span
-                key={t.to}
-                className="whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium text-slate-300 cursor-not-allowed select-none"
-                title="Coming soon"
-              >
-                {t.label}
-              </span>
-            ) : (
-              <NavLink
-                key={t.to}
-                to={t.to}
-                end={t.end}
-                className={({ isActive }) =>
-                  `whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                    isActive ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'
-                  }`
-                }
-              >
-                {t.label}
-              </NavLink>
-            )
-          )}
+          {TABS.filter((t) => !t.hidden).map((t) => (
+            <NavLink
+              key={t.to}
+              to={t.to}
+              end={t.end}
+              className={({ isActive }) =>
+                `whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                  isActive ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                }`
+              }
+            >
+              {t.label}
+            </NavLink>
+          ))}
         </nav>
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-6">
         <Routes>
-          <Route path="/" element={<Navigate to="/applied" replace />} />
+          <Route path="/" element={<Navigate to="/top-matches" replace />} />
           <Route path="/linkedin" element={<PlatformTab platform="LinkedIn" />} />
           <Route path="/xing" element={<PlatformTab platform="Xing" />} />
           <Route path="/stepstone" element={<PlatformTab platform="StepStone" />} />
@@ -91,7 +82,7 @@ export default function App() {
           <Route path="/top-matches" element={<TopMatches />} />
           <Route path="/applied" element={<Applied />} />
           <Route path="/settings" element={<Settings />} />
-          <Route path="*" element={<Navigate to="/applied" replace />} />
+          <Route path="*" element={<Navigate to="/top-matches" replace />} />
         </Routes>
       </main>
     </div>
