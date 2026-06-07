@@ -677,6 +677,8 @@ export async function getTopMatchesFromSheet() {
         url: get(row, 'url'),
         description: get(row, 'description'),
         foundVia: get(row, 'foundVia'),
+        // Day the row was collected (used to group the UI by date).
+        date: isoDateOnly(scrapedAt),
       };
     });
 

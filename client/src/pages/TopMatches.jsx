@@ -2,19 +2,20 @@ import { useState, useMemo } from 'react';
 import { useTopMatches } from '../hooks/useTopMatches.js';
 import { useArchive } from '../hooks/useArchive.js';
 import TopMatchCard from '../components/TopMatchCard.jsx';
-import { Spinner, ErrorState, EmptyState } from '../components/States.jsx';
+import { Spinner } from '../components/States.jsx';
 
-function freshness(iso) {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (isNaN(d)) return null;
-  const mins = Math.round((Date.now() - d.getTime()) / 60000);
-  let rel;
-  if (mins < 1) rel = 'just now';
-  else if (mins < 60) rel = `${mins}m ago`;
-  else if (mins < 60 * 24) rel = `${Math.round(mins / 60)}h ago`;
-  else rel = `${Math.round(mins / (60 * 24))}d ago`;
-  return `${rel} · ${d.toLocaleString()}`;
+const todayStr = () => new Date().toISOString().slice(0, 10);
+
+// "Today — Sat, 7 Jun 2026" / "Yesterday — …" / "Fri, 6 Jun 2026"
+function dayLabel(dateStr) {
+  const d = new Date(`${dateStr}T00:00:00`);
+  if (isNaN(d)) return dateStr || 'Unknown date';
+  const today = todayStr();
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const pretty = d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  if (dateStr === today) return `Today — ${pretty}`;
+  if (dateStr === yesterday) return `Yesterday — ${pretty}`;
+  return pretty;
 }
 
 export default function TopMatches() {
@@ -27,7 +28,6 @@ export default function TopMatches() {
   const [showArchived, setShowArchived] = useState(false);
 
   const allJobs = data?.jobs || [];
-  const meta = data?.meta || {};
 
   const filtered = useMemo(() => {
     return allJobs.filter((job) => {
@@ -44,6 +44,24 @@ export default function TopMatches() {
     });
   }, [allJobs, archived, showArchived, search, location, remoteOnly]);
 
+  // Group by collection day, newest day first; jobs within a day ranked by score.
+  const groups = useMemo(() => {
+    const byDate = new Map();
+    for (const job of filtered) {
+      const d = job.date || 'Unknown date';
+      if (!byDate.has(d)) byDate.set(d, []);
+      byDate.get(d).push(job);
+    }
+    const dates = [...byDate.keys()];
+    // Always show today's header in the active view (so "no data" is visible).
+    if (!showArchived && !dates.includes(todayStr())) dates.push(todayStr());
+    dates.sort((a, b) => b.localeCompare(a));
+    return dates.map((date) => ({
+      date,
+      jobs: (byDate.get(date) || []).sort((a, b) => (b.matchScore ?? -1) - (a.matchScore ?? -1)),
+    }));
+  }, [filtered, showArchived]);
+
   const archivedCount = allJobs.filter((j) => archived.has(j.id)).length;
 
   return (
@@ -51,11 +69,7 @@ export default function TopMatches() {
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold">Top Matches</h2>
-          <p className="text-sm text-slate-500">
-            AI-scored jobs from the daily feed
-            {meta.location ? ` · ${meta.location}` : ''}
-            {meta.generatedAt ? ` · updated ${freshness(meta.generatedAt)}` : ''}
-          </p>
+          <p className="text-sm text-slate-500">AI-scored jobs, grouped by collection day (updated daily)</p>
         </div>
         <button className="btn-secondary whitespace-nowrap" onClick={() => refetch()} disabled={isFetching}>
           {isFetching ? 'Refreshing…' : '↻ Refresh'}
@@ -63,24 +77,14 @@ export default function TopMatches() {
       </div>
 
       {/* Filters */}
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end">
         <div className="flex-1">
           <label className="mb-1 block text-xs font-medium text-slate-500">Search</label>
-          <input
-            className="input"
-            placeholder="Job title, company, keywords…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+          <input className="input" placeholder="Job title, company, keywords…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <div className="flex-1">
           <label className="mb-1 block text-xs font-medium text-slate-500">Location</label>
-          <input
-            className="input"
-            placeholder="City or country…"
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-          />
+          <input className="input" placeholder="City or country…" value={location} onChange={(e) => setLocation(e.target.value)} />
         </div>
         <label className="flex items-center gap-1.5 pb-2 text-sm text-slate-600 cursor-pointer">
           <input
@@ -94,7 +98,7 @@ export default function TopMatches() {
       </div>
 
       {/* Active / Archived toggle */}
-      <div className="mb-4 inline-flex overflow-hidden rounded-md border border-slate-300 text-sm">
+      <div className="mb-6 inline-flex overflow-hidden rounded-md border border-slate-300 text-sm">
         <button
           className={`px-3 py-1.5 ${!showArchived ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
           onClick={() => setShowArchived(false)}
@@ -110,32 +114,44 @@ export default function TopMatches() {
       </div>
 
       {isLoading && <Spinner label="Loading top matches…" />}
-      {isError && <ErrorState error={error} onRetry={refetch} />}
-      {data && !isLoading && (
-        filtered.length === 0 ? (
-          <EmptyState
-            title={showArchived ? 'No archived jobs' : 'No matching jobs'}
-            hint={showArchived ? 'Archived jobs will appear here.' : 'Try adjusting the filters, or check back after the next daily run.'}
-          />
-        ) : (
-          <>
-            <p className="mb-3 text-xs text-slate-400">
-              {filtered.length} {showArchived ? 'archived' : 'active'} job{filtered.length === 1 ? '' : 's'}
-            </p>
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {filtered.map((job) => (
-                <TopMatchCard
-                  key={job.id}
-                  job={job}
-                  isArchived={isArchived(job.id)}
-                  onArchive={archive}
-                  onUnarchive={unarchive}
-                />
-              ))}
-            </div>
-          </>
-        )
+
+      {!isLoading && showArchived && groups.every((g) => g.jobs.length === 0) && (
+        <p className="text-sm text-slate-400">No archived jobs yet.</p>
       )}
+
+      {!isLoading &&
+        groups.map((group) => (
+          <section key={group.date} className="mb-8">
+            <h3 className="mb-3 flex items-center gap-2 border-b border-slate-200 pb-1.5 text-sm font-semibold text-slate-700">
+              <span>📅 {dayLabel(group.date)}</span>
+              {group.jobs.length > 0 && (
+                <span className="text-xs font-normal text-slate-400">
+                  {group.jobs.length} job{group.jobs.length === 1 ? '' : 's'}
+                </span>
+              )}
+            </h3>
+
+            {group.jobs.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
+                {isError
+                  ? `No data found — couldn't load the feed (${error?.message || 'error'}).`
+                  : 'No data found for this day.'}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                {group.jobs.map((job) => (
+                  <TopMatchCard
+                    key={job.id}
+                    job={job}
+                    isArchived={isArchived(job.id)}
+                    onArchive={archive}
+                    onUnarchive={unarchive}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        ))}
     </div>
   );
 }
