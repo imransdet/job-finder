@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useTopMatches } from '../hooks/useTopMatches.js';
+import { useApplied } from '../hooks/useApplied.js';
 import { useArchive } from '../hooks/useArchive.js';
 import TopMatchCard from '../components/TopMatchCard.jsx';
 import { Spinner } from '../components/States.jsx';
@@ -20,6 +21,7 @@ function dayLabel(dateStr) {
 
 export default function TopMatches() {
   const { data, isLoading, isError, error, refetch, isFetching } = useTopMatches();
+  const { data: appliedData } = useApplied();
   const { archived, archive, unarchive, isArchived } = useArchive();
 
   const [search, setSearch] = useState('');
@@ -29,8 +31,22 @@ export default function TopMatches() {
 
   const allJobs = data?.jobs || [];
 
+  // Build a set of (title, company) pairs from applied entries for cross-referencing.
+  const appliedSet = useMemo(() => {
+    const applied = appliedData?.applied || [];
+    const set = new Set();
+    for (const a of applied) {
+      const key = `${(a.title || '').trim().toLowerCase()}::${(a.company || '').trim().toLowerCase()}`;
+      set.add(key);
+    }
+    return set;
+  }, [appliedData]);
+
   const filtered = useMemo(() => {
     return allJobs.filter((job) => {
+      // Hide jobs that are already in the Applied list
+      const jobKey = `${(job.title || '').trim().toLowerCase()}::${(job.company || '').trim().toLowerCase()}`;
+      if (appliedSet.has(jobKey)) return false;
       const isArc = archived.has(job.id);
       if (showArchived ? !isArc : isArc) return false;
       if (search.trim()) {
@@ -42,7 +58,7 @@ export default function TopMatches() {
       if (remoteOnly && job.workplace !== 'Remote') return false;
       return true;
     });
-  }, [allJobs, archived, showArchived, search, location, remoteOnly]);
+  }, [allJobs, appliedSet, archived, showArchived, search, location, remoteOnly]);
 
   // Group by collection day, newest day first; jobs within a day ranked by score.
   const groups = useMemo(() => {

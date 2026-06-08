@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAddApplied } from '../hooks/useApplied.js';
 import { useToast } from './Toast.jsx';
+import { dynamicPostedLabel } from '../utils/timeUtils.js';
 
 function scoreColor(score) {
   if (score == null) return 'bg-slate-100 text-slate-500';
@@ -19,11 +20,13 @@ function platformFromUrl(url) {
   return 'Other';
 }
 
-export default function TopMatchCard({ job, isArchived, onArchive, onUnarchive }) {
+export default function TopMatchCard({ job, isArchived, isApplied: isAppliedProp, onArchive, onUnarchive }) {
   const toast = useToast();
   const addMut = useAddApplied();
   const [applied, setApplied] = useState(false);
+  const isApplied = applied || isAppliedProp;
   const platform = platformFromUrl(job.url);
+  const postedLabel = dynamicPostedLabel(job.posted, job.date || job.scrapedAt);
 
   const handleApply = () => {
     addMut.mutate(
@@ -49,7 +52,7 @@ export default function TopMatchCard({ job, isArchived, onArchive, onUnarchive }
           )}
           <span className="badge bg-indigo-50 text-indigo-700">{platform}</span>
         </div>
-        {job.posted && <span className="text-xs text-slate-400">Posted {job.posted}</span>}
+        {postedLabel && <span className="text-xs text-slate-400">Posted {postedLabel}</span>}
       </div>
 
       {/* Title + company + location */}
@@ -98,7 +101,7 @@ export default function TopMatchCard({ job, isArchived, onArchive, onUnarchive }
 
       {/* Actions */}
       <div className="mt-4 flex flex-wrap gap-2">
-        {applied ? (
+        {isApplied ? (
           <button className="btn-success" disabled>
             Applied ✓
           </button>
