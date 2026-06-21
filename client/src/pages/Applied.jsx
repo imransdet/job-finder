@@ -26,6 +26,17 @@ export default function Applied() {
     });
   }, [applied, search]);
 
+  // "Today" and start of the current week (Monday) as YYYY-MM-DD, for activity stats.
+  const { todayStr, weekStartStr } = useMemo(() => {
+    const pad = (n) => String(n).padStart(2, '0');
+    const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const now = new Date();
+    const day = now.getDay(); // 0 = Sunday
+    const monday = new Date(now);
+    monday.setDate(now.getDate() - (day === 0 ? 6 : day - 1));
+    return { todayStr: iso(now), weekStartStr: iso(monday) };
+  }, []);
+
   const stats = useMemo(() => {
     const total = applied.length;
     const interviews = applied.filter((a) => a.outcome === 'Interview').length;
@@ -35,8 +46,14 @@ export default function Applied() {
     const known = applied.filter((a) => a.editable && a.outcome);
     const responded = known.filter((a) => ['Interview', 'Rejected', 'Offer'].includes(a.outcome)).length;
     const rate = known.length ? Math.round((responded / known.length) * 100) : 0;
-    return { total, interviews, pending, rate };
-  }, [applied]);
+    // Activity: count entries applied today and within the current calendar week so far.
+    const todayCount = applied.filter((a) => (a.dateApplied || '') === todayStr).length;
+    const weekCount = applied.filter((a) => {
+      const d = a.dateApplied || '';
+      return d >= weekStartStr && d <= todayStr;
+    }).length;
+    return { total, interviews, pending, rate, todayCount, weekCount };
+  }, [applied, todayStr, weekStartStr]);
 
   // Split filtered into active (non-rejected) and rejected groups
   const { activeEntries, rejectedEntries } = useMemo(() => {
@@ -56,7 +73,9 @@ export default function Applied() {
 
       <AddAppliedModal open={showAdd} onClose={() => setShowAdd(false)} />
 
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
+        <MetricCard label="Applied Today" value={stats.todayCount} accent="brand" />
+        <MetricCard label="This Week" value={stats.weekCount} accent="brand" />
         <MetricCard label="Total Applied" value={stats.total} accent="brand" />
         <MetricCard label="Interviews" value={stats.interviews} accent="emerald" />
         <MetricCard label="Pending Response" value={stats.pending} accent="amber" />
