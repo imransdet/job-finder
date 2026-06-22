@@ -3,11 +3,12 @@ import { api } from '../lib/api.js';
 
 // Reads the latest feed from our own backend (stored in Google Sheets after the daily
 // pipeline pushes it to POST /api/ingest/top-matches). Same-origin — no CORS, stays private.
-export function useTopMatches() {
+// Pass `source` ('xing' | 'linkedin') to pick which raw sheet to read from.
+export function useTopMatches({ source } = {}) {
   return useQuery({
-    queryKey: ['topMatches'],
+    queryKey: ['topMatches', source],
     queryFn: async () => {
-      const data = await api.getTopMatches();
+      const data = await api.getTopMatches({ source });
       const jobs = (data.jobs || []).map((j, i) => ({
         ...j,
         id: j.url || `${(j.company || '').toLowerCase()}::${(j.title || '').toLowerCase()}::${j.rank ?? i}`,

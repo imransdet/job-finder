@@ -646,8 +646,8 @@ const TOP_MATCH_FIELDS = {
   scrapedAt: 'Scraped At',
 };
 
-export async function getTopMatchesFromSheet() {
-  const rows = await readValuesSafe(SHEETS.TOP_MATCHES);
+export async function getTopMatchesFromSheet(sheetTab = SHEETS.TOP_MATCHES) {
+  const rows = await readValuesSafe(sheetTab);
   if (rows.length < 2) return { generatedAt: null, location: '', count: 0, jobs: [] };
   const idx = buildHeaderIndex(rows[0]);
   const get = (row, f) => {

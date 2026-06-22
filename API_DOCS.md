@@ -234,11 +234,16 @@ Fetch job listings from the external source (Arbeitnow). **No API key required**
 | `search` | string | — | Filter by job title, company, or description |
 | `location` | string | — | Filter by city or country |
 | `remote` | boolean | — | Set to `true` for remote-only jobs |
+| `source` | string | `xing` | Data source: `xing` (`xing-raw-data` sheet) or `linkedin` (`ln-raw-data` sheet) |
 
 #### Example
 
 ```bash
+# Xing (default)
 curl "https://myjobtracker0.netlify.app/api/top-matches?page=1&search=QA&location=Germany&remote=true"
+
+# LinkedIn
+curl "https://myjobtracker0.netlify.app/api/top-matches?source=linkedin"
 ```
 
 #### Response — `200 OK`

@@ -19,8 +19,14 @@ function dayLabel(dateStr) {
   return pretty;
 }
 
-export default function TopMatches() {
-  const { data, isLoading, isError, error, refetch, isFetching } = useTopMatches();
+const SOURCES = [
+  { key: 'xing', label: 'Xing' },
+  { key: 'linkedin', label: 'LinkedIn' },
+];
+
+// The body of a single source: fetches its own feed and renders the grouped list.
+function TopMatchesList({ source }) {
+  const { data, isLoading, isError, error, refetch, isFetching } = useTopMatches({ source });
   const { data: appliedData } = useApplied();
   const { archived, archive, unarchive, isArchived } = useArchive();
 
@@ -84,7 +90,6 @@ export default function TopMatches() {
     <div>
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold">Top Matches</h2>
           <p className="text-sm text-slate-500">AI-scored jobs, grouped by collection day (updated daily)</p>
         </div>
         <button className="btn-secondary whitespace-nowrap" onClick={() => refetch()} disabled={isFetching}>
@@ -129,7 +134,7 @@ export default function TopMatches() {
         </button>
       </div>
 
-      {isLoading && <Spinner label="Loading top matches…" />}
+      {isLoading && <Spinner label={`Loading ${source} matches…`} />}
 
       {!isLoading && showArchived && groups.every((g) => g.jobs.length === 0) && (
         <p className="text-sm text-slate-400">No archived jobs yet.</p>
@@ -168,6 +173,33 @@ export default function TopMatches() {
             )}
           </section>
         ))}
+    </div>
+  );
+}
+
+export default function TopMatches() {
+  const [activeSource, setActiveSource] = useState('xing');
+
+  return (
+    <div>
+      <h2 className="mb-4 text-xl font-bold">Top Matches</h2>
+
+      {/* Source sub-tabs */}
+      <div className="mb-6 inline-flex overflow-hidden rounded-md border border-slate-300 text-sm">
+        {SOURCES.map((s) => (
+          <button
+            key={s.key}
+            className={`px-4 py-1.5 ${
+              activeSource === s.key ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'
+            }`}
+            onClick={() => setActiveSource(s.key)}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+
+      <TopMatchesList key={activeSource} source={activeSource} />
     </div>
   );
 }

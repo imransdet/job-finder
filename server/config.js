@@ -58,6 +58,8 @@ export const SHEETS = {
   APPSTATE: process.env.SHEET_APPSTATE || 'AppState',
   // AI-scored top matches written directly to the sheet by the pipeline.
   TOP_MATCHES: process.env.SHEET_TOP_MATCHES || 'xing-raw-data',
+  // LinkedIn raw data sheet (same shape as TOP_MATCHES), shown in a separate sub-tab.
+  LINKEDIN_RAW: process.env.SHEET_LINKEDIN_RAW || 'ln-raw-data',
 };
 
 // Platform label assigned to jobs ingested from the RAW scraper tab.

@@ -63,6 +63,7 @@ export const api = {
     if (params.search) qs.set('search', params.search);
     if (params.location) qs.set('location', params.location);
     if (params.remote) qs.set('remote', 'true');
+    if (params.source) qs.set('source', params.source);
     const query = qs.toString();
     return request(`/top-matches${query ? `?${query}` : ''}`);
   },
