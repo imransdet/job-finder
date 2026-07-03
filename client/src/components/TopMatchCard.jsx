@@ -20,7 +20,13 @@ function platformFromUrl(url) {
   return 'Other';
 }
 
-export default function TopMatchCard({ job, isArchived, isApplied: isAppliedProp, onArchive, onUnarchive }) {
+function fmtDate(d) {
+  if (!d) return '';
+  const dt = new Date(d);
+  return isNaN(dt) ? d : dt.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+export default function TopMatchCard({ job, isArchived, isApplied: isAppliedProp, appliedDate, onArchive, onUnarchive }) {
   const toast = useToast();
   const addMut = useAddApplied();
   const [applied, setApplied] = useState(false);
@@ -70,6 +76,17 @@ export default function TopMatchCard({ job, isArchived, isApplied: isAppliedProp
         {job.location && <span className="text-slate-300"> • </span>}
         {job.location && <span className="font-medium text-brand-600">📍 {job.location}</span>}
       </p>
+
+      {/* Applied-list status tag */}
+      <div className="mt-2">
+        {isApplied ? (
+          <span className="badge bg-emerald-100 text-emerald-700">
+            ✓ Applied{appliedDate ? ` on ${fmtDate(appliedDate)}` : ''}
+          </span>
+        ) : (
+          <span className="badge bg-slate-100 text-slate-500">Not in your applied list</span>
+        )}
+      </div>
 
       {/* Tags: workplace, type, salary */}
       <div className="mt-2 flex flex-wrap gap-1.5">

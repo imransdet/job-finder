@@ -6,6 +6,7 @@ import TopMatchCard from '../components/TopMatchCard.jsx';
 import { Spinner } from '../components/States.jsx';
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
+const MIN_SCORE = 50;
 
 // "Today — Sat, 7 Jun 2026" / "Yesterday — …" / "Fri, 6 Jun 2026"
 function dayLabel(dateStr) {
@@ -19,9 +20,10 @@ function dayLabel(dateStr) {
   return pretty;
 }
 
+// LinkedIn first (default), then Xing.
 const SOURCES = [
-  { key: 'xing', label: 'Xing' },
   { key: 'linkedin', label: 'LinkedIn' },
+  { key: 'xing', label: 'Xing' },
 ];
 
 // The body of a single source: fetches its own feed and renders the grouped list.
@@ -30,41 +32,29 @@ function TopMatchesList({ source }) {
   const { data: appliedData } = useApplied();
   const { archived, archive, unarchive, isArchived } = useArchive();
 
-  const [search, setSearch] = useState('');
-  const [location, setLocation] = useState('');
-  const [remoteOnly, setRemoteOnly] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
 
   const allJobs = data?.jobs || [];
 
-  // Build a set of (title, company) pairs from applied entries for cross-referencing.
-  const appliedSet = useMemo(() => {
+  // Map (title::company) -> applied date, to tag matches already in the Applied list.
+  const appliedMap = useMemo(() => {
     const applied = appliedData?.applied || [];
-    const set = new Set();
+    const map = new Map();
     for (const a of applied) {
       const key = `${(a.title || '').trim().toLowerCase()}::${(a.company || '').trim().toLowerCase()}`;
-      set.add(key);
+      if (!map.has(key)) map.set(key, a.dateApplied || '');
     }
-    return set;
+    return map;
   }, [appliedData]);
 
   const filtered = useMemo(() => {
     return allJobs.filter((job) => {
-      // Hide jobs that are already in the Applied list
-      const jobKey = `${(job.title || '').trim().toLowerCase()}::${(job.company || '').trim().toLowerCase()}`;
-      if (appliedSet.has(jobKey)) return false;
+      if ((job.matchScore ?? 0) < MIN_SCORE) return false; // only strong matches (>= 50)
       const isArc = archived.has(job.id);
       if (showArchived ? !isArc : isArc) return false;
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        const hay = `${job.title} ${job.company} ${job.matchReason || ''} ${job.foundVia || ''}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      if (location.trim() && !(job.location || '').toLowerCase().includes(location.toLowerCase())) return false;
-      if (remoteOnly && job.workplace !== 'Remote') return false;
       return true;
     });
-  }, [allJobs, appliedSet, archived, showArchived, search, location, remoteOnly]);
+  }, [allJobs, archived, showArchived]);
 
   // Group by collection day, newest day first; jobs within a day ranked by score.
   const groups = useMemo(() => {
@@ -75,7 +65,6 @@ function TopMatchesList({ source }) {
       byDate.get(d).push(job);
     }
     const dates = [...byDate.keys()];
-    // Always show today's header in the active view (so "no data" is visible).
     if (!showArchived && !dates.includes(todayStr())) dates.push(todayStr());
     dates.sort((a, b) => b.localeCompare(a));
     return dates.map((date) => ({
@@ -88,49 +77,24 @@ function TopMatchesList({ source }) {
 
   return (
     <div>
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm text-slate-500">AI-scored jobs, grouped by collection day (updated daily)</p>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        {/* Active / Archived toggle */}
+        <div className="inline-flex overflow-hidden rounded-md border border-slate-300 text-sm">
+          <button
+            className={`px-3 py-1.5 ${!showArchived ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
+            onClick={() => setShowArchived(false)}
+          >
+            Active
+          </button>
+          <button
+            className={`px-3 py-1.5 ${showArchived ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
+            onClick={() => setShowArchived(true)}
+          >
+            Archived ({archivedCount})
+          </button>
         </div>
         <button className="btn-secondary whitespace-nowrap" onClick={() => refetch()} disabled={isFetching}>
           {isFetching ? 'Refreshing…' : '↻ Refresh'}
-        </button>
-      </div>
-
-      {/* Filters */}
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-        <div className="flex-1">
-          <label className="mb-1 block text-xs font-medium text-slate-500">Search</label>
-          <input className="input" placeholder="Job title, company, keywords…" value={search} onChange={(e) => setSearch(e.target.value)} />
-        </div>
-        <div className="flex-1">
-          <label className="mb-1 block text-xs font-medium text-slate-500">Location</label>
-          <input className="input" placeholder="City or country…" value={location} onChange={(e) => setLocation(e.target.value)} />
-        </div>
-        <label className="flex items-center gap-1.5 pb-2 text-sm text-slate-600 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={remoteOnly}
-            onChange={(e) => setRemoteOnly(e.target.checked)}
-            className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-          />
-          Remote only
-        </label>
-      </div>
-
-      {/* Active / Archived toggle */}
-      <div className="mb-6 inline-flex overflow-hidden rounded-md border border-slate-300 text-sm">
-        <button
-          className={`px-3 py-1.5 ${!showArchived ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
-          onClick={() => setShowArchived(false)}
-        >
-          Active
-        </button>
-        <button
-          className={`px-3 py-1.5 ${showArchived ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
-          onClick={() => setShowArchived(true)}
-        >
-          Archived ({archivedCount})
         </button>
       </div>
 
@@ -160,15 +124,21 @@ function TopMatchesList({ source }) {
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {group.jobs.map((job) => (
-                  <TopMatchCard
-                    key={job.id}
-                    job={job}
-                    isArchived={isArchived(job.id)}
-                    onArchive={archive}
-                    onUnarchive={unarchive}
-                  />
-                ))}
+                {group.jobs.map((job) => {
+                  const key = `${(job.title || '').trim().toLowerCase()}::${(job.company || '').trim().toLowerCase()}`;
+                  const appliedDate = appliedMap.get(key);
+                  return (
+                    <TopMatchCard
+                      key={job.id}
+                      job={job}
+                      appliedDate={appliedDate}
+                      isApplied={appliedMap.has(key)}
+                      isArchived={isArchived(job.id)}
+                      onArchive={archive}
+                      onUnarchive={unarchive}
+                    />
+                  );
+                })}
               </div>
             )}
           </section>
@@ -178,12 +148,10 @@ function TopMatchesList({ source }) {
 }
 
 export default function TopMatches() {
-  const [activeSource, setActiveSource] = useState('xing');
+  const [activeSource, setActiveSource] = useState('linkedin');
 
   return (
     <div>
-      <h2 className="mb-4 text-xl font-bold">Top Matches</h2>
-
       {/* Source sub-tabs */}
       <div className="mb-6 inline-flex overflow-hidden rounded-md border border-slate-300 text-sm">
         {SOURCES.map((s) => (
