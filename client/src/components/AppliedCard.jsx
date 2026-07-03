@@ -5,20 +5,43 @@ import { useToast } from './Toast.jsx';
 
 const OUTCOMES = ['Pending', 'Interview', 'Rejected', 'Offer', 'Ghosted'];
 
+const InterviewedBadge = () => (
+  <span className="badge bg-violet-100 text-violet-700" title="Reached the interview stage">
+    🎤 Interviewed
+  </span>
+);
+
 export default function AppliedCard({ entry }) {
   const toast = useToast();
   const updateMut = useUpdateApplied();
   const [outcome, setOutcome] = useState(entry.outcome || 'Pending');
   const [notes, setNotes] = useState(entry.notes || '');
+  const [interviewed, setInterviewed] = useState(Boolean(entry.interviewed));
 
   const isRejected = outcome === 'Rejected';
-  const dirty = outcome !== (entry.outcome || 'Pending') || notes !== (entry.notes || '');
+  const dirty =
+    outcome !== (entry.outcome || 'Pending') ||
+    notes !== (entry.notes || '') ||
+    interviewed !== Boolean(entry.interviewed);
 
   const save = () => {
     updateMut.mutate(
-      { id: entry.id, payload: { outcome, notes } },
+      { id: entry.id, payload: { outcome, notes, interviewed } },
       {
         onSuccess: () => toast.success('Updated'),
+        onError: (e) => toast.error(e.message),
+      }
+    );
+  };
+
+  // Immediate toggle used from the compact rejected row.
+  const toggleInterviewed = () => {
+    const val = !interviewed;
+    setInterviewed(val);
+    updateMut.mutate(
+      { id: entry.id, payload: { interviewed: val } },
+      {
+        onSuccess: () => toast.success(val ? 'Marked interviewed' : 'Unmarked interviewed'),
         onError: (e) => toast.error(e.message),
       }
     );
@@ -33,7 +56,6 @@ export default function AppliedCard({ entry }) {
       <div className="card border-l-4 border-l-red-400 bg-red-50/60 p-3">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            {/* Colored thumbnail indicator */}
             <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md bg-red-200 text-red-700 text-xs font-bold">
               R
             </div>
@@ -49,6 +71,17 @@ export default function AppliedCard({ entry }) {
               <span className="badge bg-slate-100 text-slate-400 text-xs">{isLegacy ? 'Imported' : 'Other'}</span>
             )}
             <span className="badge bg-red-100 text-red-700 text-xs">Rejected</span>
+            {interviewed && <InterviewedBadge />}
+            {!isLegacy && !interviewed && (
+              <button
+                className="text-xs text-violet-600 hover:underline"
+                onClick={toggleInterviewed}
+                disabled={updateMut.isPending}
+                title="Mark that this application reached an interview"
+              >
+                + interviewed
+              </button>
+            )}
             <span className="text-xs text-slate-400">{entry.dateApplied || ''}</span>
           </div>
         </div>
@@ -63,17 +96,19 @@ export default function AppliedCard({ entry }) {
           <h3 className="font-semibold text-slate-900">{entry.title || <NoData />}</h3>
           <p className="text-sm text-slate-600">{entry.company}</p>
         </div>
-        {entry.platform ? (
-          <span className={`badge ${platformColor(entry.platform)}`}>{entry.platform}</span>
-        ) : (
-          <span className="badge bg-slate-100 text-slate-400">{isLegacy ? 'Imported' : 'Other'}</span>
-        )}
+        <div className="flex flex-shrink-0 flex-wrap items-center justify-end gap-1.5">
+          {interviewed && <InterviewedBadge />}
+          {entry.platform ? (
+            <span className={`badge ${platformColor(entry.platform)}`}>{entry.platform}</span>
+          ) : (
+            <span className="badge bg-slate-100 text-slate-400">{isLegacy ? 'Imported' : 'Other'}</span>
+          )}
+        </div>
       </div>
 
       <p className="mt-2 text-xs text-slate-400">Applied: {entry.dateApplied || <NoData />}</p>
 
       {isLegacy ? (
-        // Legacy/imported rows: only company + date are known.
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
             <p className="mb-1 text-xs font-medium text-slate-500">Outcome</p>
@@ -102,7 +137,6 @@ export default function AppliedCard({ entry }) {
                 ))}
               </select>
             </div>
-            {/* Hide notes field when outcome is Rejected */}
             {!isRejected && (
               <div className="sm:col-span-2">
                 <label className="mb-1 block text-xs font-medium text-slate-500">Notes</label>
@@ -111,7 +145,16 @@ export default function AppliedCard({ entry }) {
             )}
           </div>
 
-          <div className="mt-3 flex justify-end">
+          <div className="mt-3 flex items-center justify-between">
+            <label className="flex items-center gap-1.5 text-sm text-slate-600 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={interviewed}
+                onChange={(e) => setInterviewed(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-500"
+              />
+              Reached interview
+            </label>
             <button className="btn-primary" onClick={save} disabled={!dirty || updateMut.isPending}>
               {updateMut.isPending ? 'Saving…' : 'Update'}
             </button>

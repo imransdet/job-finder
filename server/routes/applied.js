@@ -46,8 +46,8 @@ router.post('/', async (req, res, next) => {
 // PUT /api/applied/:id — update outcome/notes for an applied entry.
 router.put('/:id', async (req, res, next) => {
   try {
-    const { outcome, notes } = req.body || {};
-    await updateApplied(req.params.id, { outcome, notes });
+    const { outcome, notes, interviewed } = req.body || {};
+    await updateApplied(req.params.id, { outcome, notes, interviewed });
     invalidate(APPLIED_CACHE_KEY);
     res.json({ ok: true });
   } catch (err) {

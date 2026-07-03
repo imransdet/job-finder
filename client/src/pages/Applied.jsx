@@ -10,6 +10,18 @@ export default function Applied() {
   const applied = data?.applied || [];
   const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('all');
+
+  // An application counts as an interview if its outcome is Interview OR it reached
+  // the interview stage (e.g. interviewed then rejected).
+  const isInterview = (a) => a.outcome === 'Interview' || a.interviewed;
+
+  const STATUS_TABS = [
+    { key: 'all', label: 'All', pred: () => true },
+    { key: 'pending', label: 'Pending', pred: (a) => a.outcome === 'Pending' },
+    { key: 'interviews', label: 'Interviews', pred: isInterview },
+    { key: 'rejected', label: 'Rejected', pred: (a) => a.outcome === 'Rejected' },
+  ];
 
   // Company search — case-insensitive substring (matches both partial and exact) —
   // then sorted by applied date, most recent first (entries without a date go last).
@@ -39,7 +51,7 @@ export default function Applied() {
 
   const stats = useMemo(() => {
     const total = applied.length;
-    const interviews = applied.filter((a) => a.outcome === 'Interview').length;
+    const interviews = applied.filter(isInterview).length;
     const pending = applied.filter((a) => a.outcome === 'Pending').length;
     // Response rate is computed only over entries with a known outcome (imported rows
     // have none), so it isn't diluted by the legacy history.
@@ -55,12 +67,16 @@ export default function Applied() {
     return { total, interviews, pending, rate, todayCount, weekCount };
   }, [applied, todayStr, weekStartStr]);
 
-  // Split filtered into active (non-rejected) and rejected groups
+  // Apply the selected status tab to the (searched) list.
+  const activeTab = STATUS_TABS.find((t) => t.key === statusFilter) || STATUS_TABS[0];
+  const visible = useMemo(() => filtered.filter(activeTab.pred), [filtered, activeTab]);
+
+  // Split the visible list into active (non-rejected) and rejected groups.
   const { activeEntries, rejectedEntries } = useMemo(() => {
-    const activeEntries = filtered.filter((a) => (a.outcome || 'Pending') !== 'Rejected');
-    const rejectedEntries = filtered.filter((a) => (a.outcome || 'Pending') === 'Rejected');
+    const activeEntries = visible.filter((a) => (a.outcome || 'Pending') !== 'Rejected');
+    const rejectedEntries = visible.filter((a) => (a.outcome || 'Pending') === 'Rejected');
     return { activeEntries, rejectedEntries };
-  }, [filtered]);
+  }, [visible]);
 
   return (
     <div>
@@ -97,14 +113,33 @@ export default function Applied() {
         )}
       </div>
 
+      {/* Status filter tabs */}
+      <div className="mb-5 flex flex-wrap gap-1.5">
+        {STATUS_TABS.map((t) => {
+          const count = filtered.filter(t.pred).length;
+          const active = statusFilter === t.key;
+          return (
+            <button
+              key={t.key}
+              onClick={() => setStatusFilter(t.key)}
+              className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
+                active ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {t.label} <span className={active ? 'text-white/80' : 'text-slate-400'}>({count})</span>
+            </button>
+          );
+        })}
+      </div>
+
       {data?.meta?.stale && <StaleBanner updatedAt={data.meta.updatedAt} />}
       {isLoading && <Spinner />}
       {isError && <ErrorState error={error} onRetry={refetch} />}
       {data && !isLoading && (
         applied.length === 0 ? (
           <EmptyState title="No applications yet" hint="Mark jobs as applied to track them here." />
-        ) : filtered.length === 0 ? (
-          <EmptyState title="No matching companies" hint="Try a different search term." />
+        ) : visible.length === 0 ? (
+          <EmptyState title="Nothing here" hint="No applications match this filter/search." />
         ) : (
           <>
             {/* Active entries: normal grid */}

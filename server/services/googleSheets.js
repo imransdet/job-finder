@@ -518,7 +518,19 @@ const APPLIED_FIELDS = {
   coverLetter: 'Cover Letter Used',
   outcome: 'Outcome',
   notes: 'Notes',
+  interviewed: 'Interviewed', // "Yes" if this application reached an interview
 };
+
+const truthy = (v) => ['yes', 'true', '1', 'x', 'y'].includes(String(v ?? '').trim().toLowerCase());
+
+// Ensure a tab has a column with the given header label; append it if missing.
+async function ensureColumn(tab, label) {
+  const rows = await readValuesSafe(tab);
+  const header = rows[0] || [];
+  if (header.map((h) => String(h).trim().toLowerCase()).includes(label.toLowerCase())) return header;
+  await updateRange(`${tab}!${colLetter(header.length)}1`, [[label]]);
+  return [...header, label];
+}
 
 const APPLIED_COLUMN_ORDER = ['id', 'title', 'company', 'platform', 'dateApplied', 'coverLetter', 'outcome', 'notes'];
 
@@ -541,6 +553,7 @@ export async function getAppliedLog() {
       coverLetter: get('coverLetter'),
       outcome: get('outcome') || 'Pending',
       notes: get('notes'),
+      interviewed: truthy(get('interviewed')),
       __rowNumber: i + 2,
     };
   });
@@ -558,7 +571,10 @@ export async function appendApplied(entry) {
   await appendRow(SHEETS.APPLIED, row);
 }
 
-export async function updateApplied(id, { outcome, notes }) {
+export async function updateApplied(id, { outcome, notes, interviewed }) {
+  // Ensure the Interviewed column exists before we read the header, if we're setting it.
+  if (interviewed !== undefined) await ensureColumn(SHEETS.APPLIED, APPLIED_FIELDS.interviewed);
+
   const rows = await readValues(SHEETS.APPLIED);
   if (rows.length < 2) throw new Error('Applied Log is empty');
   const header = rows[0];
@@ -574,6 +590,12 @@ export async function updateApplied(id, { outcome, notes }) {
   }
   if (notes != null && idx[APPLIED_FIELDS.notes.toLowerCase()] != null) {
     await updateRange(`${SHEETS.APPLIED}!${colLetter(idx[APPLIED_FIELDS.notes.toLowerCase()])}${rowNumber}`, [[notes]]);
+  }
+  if (interviewed !== undefined && idx[APPLIED_FIELDS.interviewed.toLowerCase()] != null) {
+    await updateRange(
+      `${SHEETS.APPLIED}!${colLetter(idx[APPLIED_FIELDS.interviewed.toLowerCase()])}${rowNumber}`,
+      [[interviewed ? 'Yes' : '']]
+    );
   }
 }
 
@@ -745,6 +767,7 @@ export async function getLegacyApplied() {
         // (drives the 90-day re-surface cooldown).
         outcome: 'Rejected',
         notes: '',
+        interviewed: false,
         source: 'legacy',
         assumed: true,
         editable: false,
