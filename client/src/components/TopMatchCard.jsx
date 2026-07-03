@@ -80,7 +80,7 @@ export default function TopMatchCard({ job, isArchived, isApplied: isAppliedProp
       {/* Applied-list status tag */}
       <div className="mt-2">
         {isApplied ? (
-          <span className="badge bg-emerald-100 text-emerald-700">
+          <span className="badge bg-red-100 text-red-700">
             ✓ Applied{appliedDate ? ` on ${fmtDate(appliedDate)}` : ''}
           </span>
         ) : (

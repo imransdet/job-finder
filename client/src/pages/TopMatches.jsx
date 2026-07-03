@@ -36,13 +36,16 @@ function TopMatchesList({ source }) {
 
   const allJobs = data?.jobs || [];
 
-  // Map (title::company) -> applied date, to tag matches already in the Applied list.
-  const appliedMap = useMemo(() => {
+  // Map company -> most recent applied date, to tag matches from companies you've applied to.
+  const appliedByCompany = useMemo(() => {
     const applied = appliedData?.applied || [];
     const map = new Map();
     for (const a of applied) {
-      const key = `${(a.title || '').trim().toLowerCase()}::${(a.company || '').trim().toLowerCase()}`;
-      if (!map.has(key)) map.set(key, a.dateApplied || '');
+      const c = (a.company || '').trim().toLowerCase();
+      if (!c) continue;
+      const d = a.dateApplied || '';
+      const prev = map.get(c);
+      if (prev === undefined || (d && d > prev)) map.set(c, d);
     }
     return map;
   }, [appliedData]);
@@ -125,14 +128,14 @@ function TopMatchesList({ source }) {
             ) : (
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {group.jobs.map((job) => {
-                  const key = `${(job.title || '').trim().toLowerCase()}::${(job.company || '').trim().toLowerCase()}`;
-                  const appliedDate = appliedMap.get(key);
+                  const company = (job.company || '').trim().toLowerCase();
+                  const appliedDate = appliedByCompany.get(company);
                   return (
                     <TopMatchCard
                       key={job.id}
                       job={job}
                       appliedDate={appliedDate}
-                      isApplied={appliedMap.has(key)}
+                      isApplied={appliedByCompany.has(company)}
                       isArchived={isArchived(job.id)}
                       onArchive={archive}
                       onUnarchive={unarchive}
