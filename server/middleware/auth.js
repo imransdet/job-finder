@@ -34,7 +34,7 @@ export function apiKeyAuth(req, res, next) {
 }
 
 export function issueToken(name) {
-  return jwt.sign({ sub: 'candidate', name: name || 'User' }, config.auth.jwtSecret, { expiresIn: '30d' });
+  return jwt.sign({ sub: 'candidate', name: name || 'User' }, config.auth.jwtSecret, { expiresIn: '365d' });
 }
 
 export function login(req, res) {

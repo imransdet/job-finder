@@ -32,6 +32,12 @@ async function request(path, { method = 'GET', body, signal } = {}) {
   }
 
   if (!res.ok) {
+    // An expired/invalid token on an authenticated request → clear it and bounce to
+    // login (a full reload lets App re-run its auth check and show the login screen).
+    if (res.status === 401 && token) {
+      clearToken();
+      if (typeof window !== 'undefined') window.location.reload();
+    }
     const err = new Error(data?.error || `Request failed (${res.status})`);
     err.status = res.status;
     err.code = data?.code;
