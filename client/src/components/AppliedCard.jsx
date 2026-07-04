@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { platformColor } from '../utils/scoreHelper.js';
 import { useUpdateApplied } from '../hooks/useApplied.js';
 import { useToast } from './Toast.jsx';
+import Modal from './Modal.jsx';
 
 const OUTCOMES = ['Pending', 'Interview', 'Rejected', 'Offer', 'Ghosted'];
 
@@ -17,6 +18,7 @@ export default function AppliedCard({ entry }) {
   const [outcome, setOutcome] = useState(entry.outcome || 'Pending');
   const [notes, setNotes] = useState(entry.notes || '');
   const [interviewed, setInterviewed] = useState(Boolean(entry.interviewed));
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const isRejected = outcome === 'Rejected';
   const dirty =
@@ -34,14 +36,16 @@ export default function AppliedCard({ entry }) {
     );
   };
 
-  // Immediate toggle used from the compact rejected row.
-  const toggleInterviewed = () => {
-    const val = !interviewed;
+  // Immediate toggle used from the compact rejected row. Marking as interviewed is a
+  // one-click action that changes stats (Interviews tab/count), so confirm it first.
+  const confirmMarkInterviewed = () => {
+    const val = true;
     setInterviewed(val);
+    setConfirmOpen(false);
     updateMut.mutate(
       { id: entry.id, payload: { interviewed: val } },
       {
-        onSuccess: () => toast.success(val ? 'Marked interviewed' : 'Unmarked interviewed'),
+        onSuccess: () => toast.success('Marked interviewed'),
         onError: (e) => toast.error(e.message),
       }
     );
@@ -75,7 +79,7 @@ export default function AppliedCard({ entry }) {
             {!isLegacy && !interviewed && (
               <button
                 className="text-xs text-violet-600 hover:underline"
-                onClick={toggleInterviewed}
+                onClick={() => setConfirmOpen(true)}
                 disabled={updateMut.isPending}
                 title="Mark that this application reached an interview"
               >
@@ -85,6 +89,28 @@ export default function AppliedCard({ entry }) {
             <span className="text-xs text-slate-400">{entry.dateApplied || ''}</span>
           </div>
         </div>
+
+        <Modal
+          open={confirmOpen}
+          onClose={() => setConfirmOpen(false)}
+          title="Mark as interviewed?"
+          footer={
+            <div className="flex justify-end gap-2">
+              <button className="btn-secondary" onClick={() => setConfirmOpen(false)}>
+                Cancel
+              </button>
+              <button className="btn-primary" onClick={confirmMarkInterviewed} disabled={updateMut.isPending}>
+                {updateMut.isPending ? 'Saving…' : 'Yes, mark interviewed'}
+              </button>
+            </div>
+          }
+        >
+          <p className="text-sm text-slate-600">
+            This will mark <span className="font-semibold">{entry.company}</span>
+            {entry.title ? ` — ${entry.title}` : ''} as having reached the interview stage, and it will count
+            toward your Interviews total.
+          </p>
+        </Modal>
       </div>
     );
   }
