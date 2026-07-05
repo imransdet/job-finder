@@ -20,35 +20,57 @@ function dayLabel(dateStr) {
   return pretty;
 }
 
+function normTitle(t) {
+  return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function titlesOverlap(a, b) {
+  const x = normTitle(a);
+  const y = normTitle(b);
+  if (!x || !y) return false;
+  return x === y || x.includes(y) || y.includes(x);
+}
+
 // LinkedIn first (default), then Xing.
 const SOURCES = [
   { key: 'linkedin', label: 'LinkedIn' },
   { key: 'xing', label: 'Xing' },
 ];
 
-// The body of a single source: fetches its own feed and renders the grouped list.
-function TopMatchesList({ source }) {
-  const { data, isLoading, isError, error, refetch, isFetching } = useTopMatches({ source });
+export default function TopMatches() {
+  const [activeSource, setActiveSource] = useState('linkedin');
+  const [showArchived, setShowArchived] = useState(false);
+
+  const { data, isLoading, isError, error, refetch, isFetching } = useTopMatches({ source: activeSource });
   const { data: appliedData } = useApplied();
   const { archived, archive, unarchive, isArchived } = useArchive();
 
-  const [showArchived, setShowArchived] = useState(false);
-
   const allJobs = data?.jobs || [];
 
-  // Map company -> most recent applied date, to tag matches from companies you've applied to.
+  // Map company -> list of { title, dateApplied }, for cross-referencing.
   const appliedByCompany = useMemo(() => {
     const applied = appliedData?.applied || [];
     const map = new Map();
     for (const a of applied) {
       const c = (a.company || '').trim().toLowerCase();
       if (!c) continue;
-      const d = a.dateApplied || '';
-      const prev = map.get(c);
-      if (prev === undefined || (d && d > prev)) map.set(c, d);
+      if (!map.has(c)) map.set(c, []);
+      map.get(c).push({ title: a.title || '', dateApplied: a.dateApplied || '' });
     }
     return map;
   }, [appliedData]);
+
+  // Applied-match status for a job: 'exact' (company + position match) beats
+  // 'company' (same company, different position) beats 'none'.
+  const getAppliedInfo = (job) => {
+    const company = (job.company || '').trim().toLowerCase();
+    const entries = appliedByCompany.get(company);
+    if (!entries || entries.length === 0) return { matchType: 'none' };
+    const exact = entries.find((e) => titlesOverlap(e.title, job.title));
+    if (exact) return { matchType: 'exact', date: exact.dateApplied };
+    const mostRecent = [...entries].sort((a, b) => (b.dateApplied || '').localeCompare(a.dateApplied || ''))[0];
+    return { matchType: 'company', date: mostRecent.dateApplied, title: mostRecent.title };
+  };
 
   const filtered = useMemo(() => {
     return allJobs.filter((job) => {
@@ -79,98 +101,95 @@ function TopMatchesList({ source }) {
   const archivedCount = allJobs.filter((j) => archived.has(j.id)).length;
 
   return (
-    <div>
-      <div className="mb-4 flex items-center justify-between gap-3">
-        {/* Active / Archived toggle */}
-        <div className="inline-flex overflow-hidden rounded-md border border-slate-300 text-sm">
-          <button
-            className={`px-3 py-1.5 ${!showArchived ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
-            onClick={() => setShowArchived(false)}
-          >
-            Active
-          </button>
-          <button
-            className={`px-3 py-1.5 ${showArchived ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
-            onClick={() => setShowArchived(true)}
-          >
-            Archived ({archivedCount})
-          </button>
-        </div>
-        <button className="btn-secondary whitespace-nowrap" onClick={() => refetch()} disabled={isFetching}>
-          {isFetching ? 'Refreshing…' : '↻ Refresh'}
-        </button>
-      </div>
-
-      {isLoading && <Spinner label={`Loading ${source} matches…`} />}
-
-      {!isLoading && showArchived && groups.every((g) => g.jobs.length === 0) && (
-        <p className="text-sm text-slate-400">No archived jobs yet.</p>
-      )}
-
-      {!isLoading &&
-        groups.map((group) => (
-          <section key={group.date} className="mb-8">
-            <h3 className="mb-3 flex items-center gap-2 border-b border-slate-200 pb-1.5 text-sm font-semibold text-slate-700">
-              <span>📅 {dayLabel(group.date)}</span>
-              {group.jobs.length > 0 && (
-                <span className="text-xs font-normal text-slate-400">
-                  {group.jobs.length} job{group.jobs.length === 1 ? '' : 's'}
-                </span>
-              )}
-            </h3>
-
-            {group.jobs.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
-                {isError
-                  ? `No data found — couldn't load the feed (${error?.message || 'error'}).`
-                  : 'No data found for this day.'}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                {group.jobs.map((job) => {
-                  const company = (job.company || '').trim().toLowerCase();
-                  const appliedDate = appliedByCompany.get(company);
-                  return (
-                    <TopMatchCard
-                      key={job.id}
-                      job={job}
-                      appliedDate={appliedDate}
-                      isApplied={appliedByCompany.has(company)}
-                      isArchived={isArchived(job.id)}
-                      onArchive={archive}
-                      onUnarchive={unarchive}
-                    />
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        ))}
-    </div>
-  );
-}
-
-export default function TopMatches() {
-  const [activeSource, setActiveSource] = useState('linkedin');
-
-  return (
-    <div>
-      {/* Source sub-tabs */}
-      <div className="mb-6 inline-flex overflow-hidden rounded-md border border-slate-300 text-sm">
+    <div className="flex flex-col gap-6 sm:flex-row">
+      {/* Sidebar: source + view controls */}
+      <aside className="flex flex-row flex-wrap gap-1.5 sm:w-40 sm:flex-shrink-0 sm:flex-col sm:gap-1">
         {SOURCES.map((s) => (
           <button
             key={s.key}
-            className={`px-4 py-1.5 ${
-              activeSource === s.key ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'
+            className={`rounded-md px-3 py-2 text-left text-sm font-medium transition-colors ${
+              activeSource === s.key ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'
             }`}
             onClick={() => setActiveSource(s.key)}
           >
             {s.label}
           </button>
         ))}
-      </div>
 
-      <TopMatchesList key={activeSource} source={activeSource} />
+        <div className="hidden sm:my-2 sm:block sm:border-t sm:border-slate-200" />
+
+        <button
+          className={`rounded-md px-3 py-2 text-left text-sm font-medium transition-colors ${
+            !showArchived ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+          }`}
+          onClick={() => setShowArchived(false)}
+        >
+          Active
+        </button>
+        <button
+          className={`rounded-md px-3 py-2 text-left text-sm font-medium transition-colors ${
+            showArchived ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+          }`}
+          onClick={() => setShowArchived(true)}
+        >
+          Archived ({archivedCount})
+        </button>
+      </aside>
+
+      {/* Content */}
+      <div className="min-w-0 flex-1">
+        <div className="mb-4 flex justify-end">
+          <button className="btn-secondary whitespace-nowrap" onClick={() => refetch()} disabled={isFetching}>
+            {isFetching ? 'Refreshing…' : '↻ Refresh'}
+          </button>
+        </div>
+
+        {isLoading && <Spinner label={`Loading ${activeSource} matches…`} />}
+
+        {!isLoading && showArchived && groups.every((g) => g.jobs.length === 0) && (
+          <p className="text-sm text-slate-400">No archived jobs yet.</p>
+        )}
+
+        {!isLoading &&
+          groups.map((group) => (
+            <section key={group.date} className="mb-8">
+              <h3 className="mb-3 flex items-center gap-2 border-b border-slate-200 pb-1.5 text-sm font-semibold text-slate-700">
+                <span>📅 {dayLabel(group.date)}</span>
+                {group.jobs.length > 0 && (
+                  <span className="text-xs font-normal text-slate-400">
+                    {group.jobs.length} job{group.jobs.length === 1 ? '' : 's'}
+                  </span>
+                )}
+              </h3>
+
+              {group.jobs.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
+                  {isError
+                    ? `No data found — couldn't load the feed (${error?.message || 'error'}).`
+                    : 'No data found for this day.'}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                  {group.jobs.map((job) => {
+                    const info = getAppliedInfo(job);
+                    return (
+                      <TopMatchCard
+                        key={job.id}
+                        job={job}
+                        appliedMatchType={info.matchType}
+                        appliedDate={info.date}
+                        appliedTitle={info.title}
+                        isArchived={isArchived(job.id)}
+                        onArchive={archive}
+                        onUnarchive={unarchive}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          ))}
+      </div>
     </div>
   );
 }

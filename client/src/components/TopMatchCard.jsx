@@ -26,11 +26,21 @@ function fmtDate(d) {
   return isNaN(dt) ? d : dt.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-export default function TopMatchCard({ job, isArchived, isApplied: isAppliedProp, appliedDate, onArchive, onUnarchive }) {
+export default function TopMatchCard({
+  job,
+  isArchived,
+  appliedMatchType = 'none', // 'exact' | 'company' | 'none'
+  appliedDate,
+  appliedTitle,
+  onArchive,
+  onUnarchive,
+}) {
   const toast = useToast();
   const addMut = useAddApplied();
-  const [applied, setApplied] = useState(false);
-  const isApplied = applied || isAppliedProp;
+  // Once the user clicks "Mark Applied" here, treat it as an exact match immediately.
+  const [localApplied, setLocalApplied] = useState(null);
+  const matchType = localApplied ? 'exact' : appliedMatchType;
+  const displayDate = localApplied ? localApplied.date : appliedDate;
   const platform = platformFromUrl(job.url);
   const postedLabel = dynamicPostedLabel(job.posted, job.date || job.scrapedAt);
 
@@ -39,7 +49,7 @@ export default function TopMatchCard({ job, isArchived, isApplied: isAppliedProp
       { company: job.company, title: job.title, platform },
       {
         onSuccess: () => {
-          setApplied(true);
+          setLocalApplied({ date: new Date().toISOString().slice(0, 10) });
           toast.success(`"${job.title}" added to Applied`);
         },
         onError: (e) => toast.error(e.message),
@@ -79,9 +89,14 @@ export default function TopMatchCard({ job, isArchived, isApplied: isAppliedProp
 
       {/* Applied-list status tag */}
       <div className="mt-2">
-        {isApplied ? (
+        {matchType === 'exact' ? (
           <span className="badge bg-red-100 text-red-700">
-            ✓ Applied{appliedDate ? ` on ${fmtDate(appliedDate)}` : ''}
+            ✓ Applied{displayDate ? ` on ${fmtDate(displayDate)}` : ''}
+          </span>
+        ) : matchType === 'company' ? (
+          <span className="badge bg-amber-100 text-amber-700">
+            Applied{displayDate ? ` on ${fmtDate(displayDate)}` : ''}
+            {appliedTitle ? ` for ${appliedTitle}` : ''}
           </span>
         ) : (
           <span className="badge bg-slate-100 text-slate-500">Not in your applied list</span>
@@ -118,7 +133,7 @@ export default function TopMatchCard({ job, isArchived, isApplied: isAppliedProp
 
       {/* Actions */}
       <div className="mt-4 flex flex-wrap gap-2">
-        {isApplied ? (
+        {matchType === 'exact' ? (
           <button className="btn-success" disabled>
             Applied ✓
           </button>
