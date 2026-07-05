@@ -101,7 +101,9 @@ export default function TopMatches() {
   const archivedCount = allJobs.filter((j) => archived.has(j.id)).length;
 
   return (
-    <div className="flex flex-col gap-6 sm:flex-row">
+    // Pull up to cancel the shared <main> top padding — this page has no heading,
+    // so that padding otherwise shows as an empty gap under the nav bar.
+    <div className="-mt-6 flex flex-col gap-6 sm:flex-row">
       {/* Sidebar: source + view controls */}
       <aside className="flex flex-row flex-wrap gap-1.5 sm:w-40 sm:flex-shrink-0 sm:flex-col sm:gap-1">
         {SOURCES.map((s) => (
