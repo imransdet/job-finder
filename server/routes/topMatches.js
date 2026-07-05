@@ -9,6 +9,7 @@ const router = Router();
 const SOURCE_SHEETS = {
   xing: SHEETS.TOP_MATCHES,
   linkedin: SHEETS.LINKEDIN_RAW,
+  indeed: SHEETS.INDEED_RAW,
 };
 
 // Fallback: when the dedicated Top Matches sheet is empty, derive the feed from the
@@ -46,9 +47,9 @@ async function getTopMatchesFallback() {
 }
 
 // GET /api/top-matches — AI-scored top matches read from the sheet (xing-raw-data by default),
-// ranked by match score. Use ?source=linkedin to read from ln-raw-data instead.
-// If the dedicated sheet is empty, falls back to the scored Jobs tab for the Xing source.
-// Cached 10 min, stale-on-error.
+// ranked by match score. Use ?source=linkedin or ?source=indeed to read from their sheets
+// instead. If the dedicated sheet is empty, falls back to the scored Jobs tab for the Xing
+// source only. Cached 10 min, stale-on-error.
 router.get('/', async (req, res, next) => {
   try {
     const sourceKey = String(req.query.source || 'xing').toLowerCase();
@@ -58,8 +59,8 @@ router.get('/', async (req, res, next) => {
       cacheKey,
       async () => {
         const sheet = await getTopMatchesFromSheet(sheetTab);
-        // Fallback for Xing when the dedicated sheet has no rows yet.
-        if (sheet.jobs.length === 0 && sourceKey !== 'linkedin') {
+        // Fallback to the scored Jobs tab only for Xing when its dedicated sheet is empty.
+        if (sheet.jobs.length === 0 && sourceKey === 'xing') {
           return getTopMatchesFallback();
         }
         return sheet;

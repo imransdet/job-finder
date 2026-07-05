@@ -16,6 +16,7 @@ export function platformColor(platform) {
   const p = (platform || '').toLowerCase();
   if (p.includes('linkedin')) return 'bg-[#0a66c2] text-white';
   if (p.includes('xing')) return 'bg-[#0698a0] text-white';
+  if (p.includes('indeed')) return 'bg-[#2557a7] text-white';
   if (p.includes('stepstone')) return 'bg-[#005274] text-white';
   if (p.includes('arbeitnow')) return 'bg-indigo-600 text-white';
   return 'bg-slate-600 text-white';

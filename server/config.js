@@ -60,6 +60,9 @@ export const SHEETS = {
   TOP_MATCHES: process.env.SHEET_TOP_MATCHES || 'xing-raw-data',
   // LinkedIn raw data sheet (same shape as TOP_MATCHES), shown in a separate sub-tab.
   LINKEDIN_RAW: process.env.SHEET_LINKEDIN_RAW || 'ln-raw-data',
+  // Indeed raw data sheet (same shape as TOP_MATCHES/LINKEDIN_RAW), shown in its own sub-tab.
+  // Sheet is expected to exist once the external scraping pipeline for Indeed is wired up.
+  INDEED_RAW: process.env.SHEET_INDEED_RAW || 'indeed-raw-data',
 };
 
 // Platform label assigned to jobs ingested from the RAW scraper tab.

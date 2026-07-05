@@ -31,10 +31,11 @@ function titlesOverlap(a, b) {
   return x === y || x.includes(y) || y.includes(x);
 }
 
-// LinkedIn first (default), then Xing.
+// LinkedIn first (default), then Xing, then Indeed.
 const SOURCES = [
   { key: 'linkedin', label: 'LinkedIn' },
   { key: 'xing', label: 'Xing' },
+  { key: 'indeed', label: 'Indeed' },
 ];
 
 export default function TopMatches() {
