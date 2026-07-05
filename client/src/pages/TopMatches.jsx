@@ -8,6 +8,20 @@ import { Spinner } from '../components/States.jsx';
 const todayStr = () => new Date().toISOString().slice(0, 10);
 const MIN_SCORE = 50;
 
+// "3 hours ago" / "2 days ago" — freshness label for the feed's generatedAt.
+function timeAgo(iso) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (isNaN(d)) return null;
+  const diffMs = Date.now() - d.getTime();
+  const mins = Math.max(1, Math.round(diffMs / 60000));
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  return `${days}d ago`;
+}
+
 // "Today — Sat, 7 Jun 2026" / "Yesterday — …" / "Fri, 6 Jun 2026"
 function dayLabel(dateStr) {
   const d = new Date(`${dateStr}T00:00:00`);
@@ -100,48 +114,65 @@ export default function TopMatches() {
   }, [filtered, showArchived]);
 
   const archivedCount = allJobs.filter((j) => archived.has(j.id)).length;
+  const freshness = timeAgo(data?.meta?.generatedAt);
+  const activeSourceLabel = SOURCES.find((s) => s.key === activeSource)?.label || activeSource;
 
   return (
     // Pull up to cancel the shared <main> top padding — this page has no heading,
     // so that padding otherwise shows as an empty gap under the nav bar.
-    <div className="-mt-6 flex flex-col gap-6 sm:flex-row">
-      {/* Sidebar: source + view controls */}
-      <aside className="flex flex-row flex-wrap gap-1.5 sm:w-40 sm:flex-shrink-0 sm:flex-col sm:gap-1">
-        {SOURCES.map((s) => (
-          <button
-            key={s.key}
-            className={`rounded-md px-3 py-2 text-left text-sm font-medium transition-colors ${
-              activeSource === s.key ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'
-            }`}
-            onClick={() => setActiveSource(s.key)}
-          >
-            {s.label}
-          </button>
-        ))}
+    <div className="-mt-6 flex flex-col gap-5 sm:flex-row">
+      {/* Sidebar: source + view controls, grouped with visible labels on every screen size */}
+      <aside className="flex flex-col gap-4 sm:w-40 sm:flex-shrink-0">
+        <div>
+          <p className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Source</p>
+          <div className="flex flex-row flex-wrap gap-1.5 sm:flex-col sm:gap-1">
+            {SOURCES.map((s) => (
+              <button
+                key={s.key}
+                className={`rounded-md px-3 py-2 text-left text-sm font-medium transition-colors ${
+                  activeSource === s.key ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                }`}
+                onClick={() => setActiveSource(s.key)}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
-        <div className="hidden sm:my-2 sm:block sm:border-t sm:border-slate-200" />
-
-        <button
-          className={`rounded-md px-3 py-2 text-left text-sm font-medium transition-colors ${
-            !showArchived ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'
-          }`}
-          onClick={() => setShowArchived(false)}
-        >
-          Active
-        </button>
-        <button
-          className={`rounded-md px-3 py-2 text-left text-sm font-medium transition-colors ${
-            showArchived ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'
-          }`}
-          onClick={() => setShowArchived(true)}
-        >
-          Archived ({archivedCount})
-        </button>
+        <div>
+          <p className="mb-1.5 px-1 text-xs font-semibold uppercase tracking-wide text-slate-400">View</p>
+          <div className="flex flex-row flex-wrap gap-1.5 sm:flex-col sm:gap-1">
+            <button
+              className={`rounded-md px-3 py-2 text-left text-sm font-medium transition-colors ${
+                !showArchived ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+              onClick={() => setShowArchived(false)}
+            >
+              Active
+            </button>
+            <button
+              className={`rounded-md px-3 py-2 text-left text-sm font-medium transition-colors ${
+                showArchived ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+              onClick={() => setShowArchived(true)}
+            >
+              Archived ({archivedCount})
+            </button>
+          </div>
+        </div>
       </aside>
 
       {/* Content */}
       <div className="min-w-0 flex-1">
-        <div className="mb-4 flex justify-end">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <p className="text-xs text-slate-400">
+            {isLoading
+              ? 'Loading…'
+              : freshness
+              ? `Last updated ${freshness}`
+              : 'No feed data yet for this source'}
+          </p>
           <button className="btn-secondary whitespace-nowrap" onClick={() => refetch()} disabled={isFetching}>
             {isFetching ? 'Refreshing…' : '↻ Refresh'}
           </button>
@@ -169,7 +200,7 @@ export default function TopMatches() {
                 <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
                   {isError
                     ? `No data found — couldn't load the feed (${error?.message || 'error'}).`
-                    : 'No data found for this day.'}
+                    : `No ${activeSourceLabel} matches found for this day.`}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
