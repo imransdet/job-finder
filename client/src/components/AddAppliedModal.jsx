@@ -3,7 +3,7 @@ import Modal from './Modal.jsx';
 import { useAddApplied } from '../hooks/useApplied.js';
 import { useToast } from './Toast.jsx';
 
-const SOURCES = ['LinkedIn', 'Xing', 'Stepstone', 'Indeed', 'Company Website', 'Other'];
+const SOURCES = ['LinkedIn', 'Xing', 'Stepstone', 'Glassdoor', 'Company Website', 'Other'];
 
 export default function AddAppliedModal({ open, onClose }) {
   const toast = useToast();

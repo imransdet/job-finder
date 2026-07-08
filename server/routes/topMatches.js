@@ -9,7 +9,7 @@ const router = Router();
 const SOURCE_SHEETS = {
   xing: SHEETS.TOP_MATCHES,
   linkedin: SHEETS.LINKEDIN_RAW,
-  indeed: SHEETS.INDEED_RAW,
+  glassdoor: SHEETS.GLASSDOOR_RAW,
 };
 
 // Fallback: when the dedicated Top Matches sheet is empty, derive the feed from the
@@ -47,7 +47,7 @@ async function getTopMatchesFallback() {
 }
 
 // GET /api/top-matches — AI-scored top matches read from the sheet (xing-raw-data by default),
-// ranked by match score. Use ?source=linkedin or ?source=indeed to read from their sheets
+// ranked by match score. Use ?source=linkedin or ?source=glassdoor to read from their sheets
 // instead. If the dedicated sheet is empty, falls back to the scored Jobs tab for the Xing
 // source only. Cached 10 min, stale-on-error.
 router.get('/', async (req, res, next) => {

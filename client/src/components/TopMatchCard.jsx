@@ -15,7 +15,7 @@ function platformFromUrl(url) {
   const u = (url || '').toLowerCase();
   if (u.includes('linkedin')) return 'LinkedIn';
   if (u.includes('xing')) return 'Xing';
-  if (u.includes('indeed')) return 'Indeed';
+  if (u.includes('glassdoor')) return 'Glassdoor';
   if (u.includes('stepstone')) return 'StepStone';
   if (u.includes('arbeitnow')) return 'Arbeitnow';
   return 'Other';
