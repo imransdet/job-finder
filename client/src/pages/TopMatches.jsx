@@ -45,6 +45,13 @@ function titlesOverlap(a, b) {
   return x === y || x.includes(y) || y.includes(x);
 }
 
+// Archive key is scoped to the collection day, not just the job URL — so archiving a
+// posting only hides it for that day. When the same job reappears in a future day's
+// scrape (new "date"), it's treated as a fresh entry and shows up again automatically.
+function archiveKeyFor(job) {
+  return `${job.id}::${job.date || 'nodate'}`;
+}
+
 // LinkedIn first (default), then Xing, then Glassdoor.
 const SOURCES = [
   { key: 'linkedin', label: 'LinkedIn' },
@@ -90,7 +97,7 @@ export default function TopMatches() {
   const filtered = useMemo(() => {
     return allJobs.filter((job) => {
       if ((job.matchScore ?? 0) < MIN_SCORE) return false; // only strong matches (>= 50)
-      const isArc = archived.has(job.id);
+      const isArc = archived.has(archiveKeyFor(job));
       if (showArchived ? !isArc : isArc) return false;
       return true;
     });
@@ -113,7 +120,7 @@ export default function TopMatches() {
     }));
   }, [filtered, showArchived]);
 
-  const archivedCount = allJobs.filter((j) => archived.has(j.id)).length;
+  const archivedCount = allJobs.filter((j) => archived.has(archiveKeyFor(j))).length;
   const freshness = timeAgo(data?.meta?.generatedAt);
   const activeSourceLabel = SOURCES.find((s) => s.key === activeSource)?.label || activeSource;
 
@@ -206,6 +213,7 @@ export default function TopMatches() {
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                   {group.jobs.map((job) => {
                     const info = getAppliedInfo(job);
+                    const archiveKey = archiveKeyFor(job);
                     return (
                       <TopMatchCard
                         key={job.id}
@@ -213,9 +221,9 @@ export default function TopMatches() {
                         appliedMatchType={info.matchType}
                         appliedDate={info.date}
                         appliedTitle={info.title}
-                        isArchived={isArchived(job.id)}
-                        onArchive={archive}
-                        onUnarchive={unarchive}
+                        isArchived={isArchived(archiveKey)}
+                        onArchive={() => archive(archiveKey)}
+                        onUnarchive={() => unarchive(archiveKey)}
                       />
                     );
                   })}

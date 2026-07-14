@@ -151,11 +151,11 @@ export default function TopMatchCard({
         )}
 
         {isArchived ? (
-          <button className="btn-ghost" onClick={() => onUnarchive(job.id)}>
+          <button className="btn-ghost" onClick={onUnarchive}>
             ↩ Unarchive
           </button>
         ) : (
-          <button className="btn-ghost" onClick={() => onArchive(job.id)}>
+          <button className="btn-ghost" onClick={onArchive}>
             🗄 Archive
           </button>
         )}
