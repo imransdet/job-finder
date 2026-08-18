@@ -10,6 +10,7 @@ const SOURCE_SHEETS = {
   xing: SHEETS.TOP_MATCHES,
   linkedin: SHEETS.LINKEDIN_RAW,
   glassdoor: SHEETS.GLASSDOOR_RAW,
+  stepstone: SHEETS.STEPSTONE_RAW,
 };
 
 // Fallback: when the dedicated Top Matches sheet is empty, derive the feed from the

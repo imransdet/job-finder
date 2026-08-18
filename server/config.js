@@ -63,6 +63,8 @@ export const SHEETS = {
   // Glassdoor raw data sheet (same shape as TOP_MATCHES/LINKEDIN_RAW), shown in its own sub-tab.
   // Sheet is expected to exist once the external scraping pipeline for Glassdoor is wired up.
   GLASSDOOR_RAW: process.env.SHEET_GLASSDOOR_RAW || 'gd-raw-data',
+  // StepStone raw data sheet (same shape as the others), shown in its own sub-tab.
+  STEPSTONE_RAW: process.env.SHEET_STEPSTONE_RAW || 'ss-raw-data',
 };
 
 // Platform label assigned to jobs ingested from the RAW scraper tab.

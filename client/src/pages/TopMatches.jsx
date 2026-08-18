@@ -52,11 +52,12 @@ function archiveKeyFor(job) {
   return `${job.id}::${job.date || 'nodate'}`;
 }
 
-// LinkedIn first (default), then Xing, then Glassdoor.
+// LinkedIn first (default), then Xing, Glassdoor, StepStone.
 const SOURCES = [
   { key: 'linkedin', label: 'LinkedIn' },
   { key: 'xing', label: 'Xing' },
   { key: 'glassdoor', label: 'Glassdoor' },
+  { key: 'stepstone', label: 'StepStone' },
 ];
 
 export default function TopMatches() {
