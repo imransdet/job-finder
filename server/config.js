@@ -52,8 +52,6 @@ export const SHEETS = {
   JOBS: process.env.SHEET_JOBS || 'Jobs',
   PROFILE: process.env.SHEET_PROFILE || 'My Profile',
   APPLIED: process.env.SHEET_APPLIED || 'Applied Log',
-  // Pre-existing manually-maintained applied history (Company Name, Position, Application Data).
-  LEGACY_APPLIED: process.env.SHEET_LEGACY_APPLIED || 'already-appled',
   // Simple key/value store for app state (e.g. the pushed Top Matches feed).
   APPSTATE: process.env.SHEET_APPSTATE || 'AppState',
   // AI-scored top matches written directly to the sheet by the pipeline.
@@ -69,9 +67,6 @@ export const SHEETS = {
 
 // Platform label assigned to jobs ingested from the RAW scraper tab.
 export const RAW_PLATFORM = process.env.RAW_PLATFORM || 'Xing';
-
-// Platform/source label shown for imported (legacy) applied history.
-export const LEGACY_APPLIED_PLATFORM = process.env.LEGACY_APPLIED_PLATFORM || 'LinkedIn';
 
 // Candidate profile used as a fallback when the My Profile sheet is empty/unreachable.
 export const DEFAULT_PROFILE = {

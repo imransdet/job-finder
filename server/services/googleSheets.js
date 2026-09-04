@@ -1,6 +1,6 @@
 import { google } from 'googleapis';
 import { createHash } from 'node:crypto';
-import { config, SHEETS, RAW_PLATFORM, LEGACY_APPLIED_PLATFORM, DEFAULT_PROFILE, assertGoogleConfig } from '../config.js';
+import { config, SHEETS, RAW_PLATFORM, DEFAULT_PROFILE, assertGoogleConfig } from '../config.js';
 
 let sheetsClientPromise = null;
 
@@ -718,96 +718,12 @@ export async function getTopMatchesFromSheet(sheetTab = SHEETS.TOP_MATCHES) {
   };
 }
 
-// ---- Legacy applied history (already-appled tab) ------------------------
-
-const LEGACY_FIELDS = { company: 'Company Name', position: 'Position', date: 'Application Data' };
-
-// Parse the varied date formats in the legacy sheet (DD.MM.YY, DD-MM-YY, DD/MM/YYYY) into
-// an ISO date (YYYY-MM-DD). European order (day first). Returns the raw string if unparseable.
-function parseLegacyDate(raw) {
-  const s = String(raw || '').trim();
-  if (!s) return '';
-  const m = s.match(/^(\d{1,2})[.\-/](\d{1,2})[.\-/](\d{2,4})$/);
-  if (m) {
-    let [, d, mo, y] = m;
-    d = +d;
-    mo = +mo;
-    y = +y;
-    if (y < 100) y += 2000;
-    const dt = new Date(Date.UTC(y, mo - 1, d));
-    if (!isNaN(dt)) return dt.toISOString().slice(0, 10);
-  }
-  const dt = new Date(s);
-  return isNaN(dt) ? s : dt.toISOString().slice(0, 10);
-}
-
-export async function getLegacyApplied() {
-  const rows = await readValuesSafe(SHEETS.LEGACY_APPLIED);
-  if (rows.length < 2) return [];
-  const idx = buildHeaderIndex(rows[0]);
-  const get = (row, f) => {
-    const c = idx[LEGACY_FIELDS[f].toLowerCase()];
-    return c != null ? row[c] ?? '' : '';
-  };
-  return rows
-    .slice(1)
-    .map((row, i) => {
-      const company = String(get(row, 'company')).replace(/\s+/g, ' ').trim();
-      if (!company) return null;
-      const position = String(get(row, 'position')).replace(/\s+/g, ' ').trim();
-      return {
-        id: `legacy-${i + 2}`,
-        company,
-        // Position is missing for most imported rows — default it.
-        title: position || 'QA Engineer (Default)',
-        platform: LEGACY_APPLIED_PLATFORM,
-        dateApplied: parseLegacyDate(get(row, 'date')),
-        coverLetter: '',
-        // No outcome data was recorded for the imported history — treat as Rejected
-        // (drives the 90-day re-surface cooldown).
-        outcome: 'Rejected',
-        notes: '',
-        interviewed: false,
-        source: 'legacy',
-        assumed: true,
-        editable: false,
-      };
-    })
-    .filter(Boolean);
-}
-
-// Merge the app's Applied Log with the legacy history, de-duplicated by company+title
-// (preferring the editable app entry for the same job).
+// Applied Log is the single source of truth for applied entries (the old already-appled
+// history was migrated in and that tab retired). Kept as a named export since callers
+// (routes/applied.js, routes/jobs.js, services/scheduler.js) treat "all applied entries"
+// as its own concept; source/editable are tagged for the client the same way app-added
+// entries always were.
 export async function getCombinedApplied() {
-  const [app, legacy] = await Promise.all([getAppliedLog(), getLegacyApplied()]);
-  const appEntries = app.map((e) => ({ ...e, source: 'app', editable: true }));
-
-  const norm = (s) => String(s || '').toLowerCase().trim();
-
-  // Index app entries by company so legacy rows for the same job can be folded in.
-  const appTitlesByCompany = new Map();
-  for (const e of appEntries) {
-    const c = norm(e.company);
-    if (!appTitlesByCompany.has(c)) appTitlesByCompany.set(c, []);
-    appTitlesByCompany.get(c).push(norm(e.title));
-  }
-
-  const out = [...appEntries];
-  const seenLegacy = new Set();
-  for (const e of legacy) {
-    const c = norm(e.company);
-    const t = norm(e.title);
-
-    // Skip if the same company already has an app entry whose title matches (exact or
-    // one contains the other — handles "QA Engineer" vs the full scraped job title).
-    const appTitles = appTitlesByCompany.get(c);
-    if (appTitles && appTitles.some((at) => at === t || at.includes(t) || t.includes(at))) continue;
-
-    // Dedup legacy rows among themselves by company + title + date.
-    const key = `${c}|${t}|${e.dateApplied}`;
-    if (seenLegacy.has(key)) continue;
-    seenLegacy.add(key);
-    out.push(e);
-  }
-  return out;
+  const app = await getAppliedLog();
+  return app.map((e) => ({ ...e, source: 'app', editable: true }));
 }
