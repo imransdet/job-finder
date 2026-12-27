@@ -4,10 +4,24 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { JobRow } from './sheets';
 
-// Z.AI (Zhipu GLM) — Anthropic-compatible endpoint. POST /v1/messages.
-const BASE_URL = process.env.ZAI_BASE_URL || 'https://api.z.ai/api/anthropic';
-const MODEL = process.env.ZAI_MODEL || 'glm-5.2';
-const API_KEY = process.env.ZAI_API_KEY;
+// Token Harbor — Anthropic-compatible endpoint. POST /v1/messages.
+const BASE_URL = process.env.TOKENHARBOR_BASE_URL || 'https://tokenharbor.ai';
+// Tried in order. The Pass allowance is SHARED by all paid models, so once it is
+// spent they all fail together until the weekly reset. The ":free" models have a
+// separate allowance but are left out on purpose: their prompts (which include
+// profile.md) may be read by staff and used for training by providers.
+const DEFAULT_MODELS = [
+  'gpt-6-luna',
+  'claude-haiku-5.5',
+  'deepseek-v4.1-flash-1214',
+  'qwen4-35b-a3b',
+  'subq-savant-1.5',
+  'muse-ember-1.1',
+  'glm-5.3-flash',
+];
+const envModels = (process.env.TOKENHARBOR_MODELS ?? '').split(',').map((m) => m.trim()).filter(Boolean);
+const MODELS = envModels.length ? envModels : DEFAULT_MODELS;
+const API_KEY = process.env.TOKENHARBOR_API_KEY;
 const SCORE_TIMEOUT_MS = 15_000;
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -83,60 +97,71 @@ function extractContent(data: unknown): string {
   return '';
 }
 
+/** Models skipped for the rest of this run (out of allowance, or failing repeatedly). */
+const skipped = new Set<string>();
+const failures = new Map<string, number>();
+const MAX_CONSECUTIVE_FAILURES = 2;
+
+class ApiError extends Error {
+  constructor(readonly status: number, body: string) {
+    super(`Token Harbor ${status}: ${body.slice(0, 300)}`);
+  }
+}
+
+async function scoreWith(model: string, userPrompt: string): Promise<MatchResult> {
+  const res = await fetch(`${BASE_URL}/v1/messages`, {
+    method: 'POST',
+    signal: AbortSignal.timeout(SCORE_TIMEOUT_MS),
+    headers: {
+      Authorization: `Bearer ${API_KEY}`,
+      'anthropic-version': '2023-06-01',
+      'Content-Type': 'application/json',
+    },
+    // max_tokens must be large enough for thinking + response.
+    body: JSON.stringify({
+      model,
+      max_tokens: 1500,
+      temperature: 0,
+      system: SYSTEM_PROMPT,
+      messages: [{ role: 'user', content: userPrompt }],
+    }),
+  });
+  if (!res.ok) throw new ApiError(res.status, await res.text().catch(() => ''));
+  const data = await res.json();
+  const content = extractContent(data);
+  if (!content) throw new Error(`Empty response: ${JSON.stringify(data).slice(0, 200)}`);
+  return parseResult(content);
+}
+
 /**
- * Score a job against the candidate profile via Z.AI (Zhipu GLM).
- * Uses the Anthropic-compatible /v1/messages endpoint.
- * Retries 3 times; on persistent failure returns score 0 so the run continues.
+ * Score a job against the candidate profile via Token Harbor.
+ * Tries each model in MODELS until one answers. A model that is out of allowance
+ * or unavailable (402/403/404) is skipped for the rest of the run, as is one that
+ * fails twice in a row. If none answers, returns score 0 so the run continues.
  */
 export async function scoreJob(job: JobRow, profile = loadProfile()): Promise<MatchResult> {
-  if (!API_KEY) throw new Error('Missing ZAI_API_KEY in environment/.env');
+  if (!API_KEY) throw new Error('Missing TOKENHARBOR_API_KEY in environment/.env');
 
-  // Anthropic Messages API shape. max_tokens must be large enough for thinking + response.
-  const body = {
-    model: MODEL,
-    max_tokens: 1500,
-    temperature: 0,
-    system: SYSTEM_PROMPT,
-    messages: [{ role: 'user', content: buildUserPrompt(profile, job) }],
-  };
-
-  let lastErr: unknown;
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  const userPrompt = buildUserPrompt(profile, job);
+  let lastError = 'every model has been skipped this run';
+  for (const model of MODELS) {
+    if (skipped.has(model)) continue;
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), SCORE_TIMEOUT_MS);
-      let res: Response;
-      try {
-        res = await fetch(`${BASE_URL}/v1/messages`, {
-          method: 'POST',
-          signal: controller.signal,
-          headers: {
-            'x-api-key': API_KEY,
-            Authorization: `Bearer ${API_KEY}`,
-            'anthropic-version': '2023-06-01',
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(body),
-        });
-      } finally {
-        clearTimeout(timer);
-      }
-      if (!res.ok) {
-        const text = await res.text().catch(() => '');
-        throw new Error(`Z.AI ${res.status}: ${text.slice(0, 300)}`);
-      }
-      const data = await res.json();
-      const content = extractContent(data);
-      if (!content) throw new Error(`Empty response from Z.AI: ${JSON.stringify(data).slice(0, 200)}`);
-      return parseResult(content);
+      const result = await scoreWith(model, userPrompt);
+      failures.delete(model);
+      return result;
     } catch (err) {
-      lastErr = err;
-      const msg = (err as Error).message ?? '';
-      console.log(`    [score attempt ${attempt}/3 failed] ${msg}`);
-      // Don't retry on abort (timeout) — the API is clearly degraded right now.
-      if (msg.includes('aborted') || msg.includes('abort')) break;
-      await new Promise((r) => setTimeout(r, 1000 * attempt));
+      lastError = (err as Error).message ?? String(err);
+      console.log(`    [${model} failed, trying next] ${lastError}`);
+      const status = err instanceof ApiError ? err.status : 0;
+      if (status === 401) break; // Bad key: no other model will work either.
+      const count = (failures.get(model) ?? 0) + 1;
+      failures.set(model, count);
+      if ([402, 403, 404].includes(status) || count >= MAX_CONSECUTIVE_FAILURES) {
+        skipped.add(model);
+        console.log(`    [${model} skipped for the rest of this run]`);
+      }
     }
   }
-  return { score: 0, reason: `scoring failed: ${(lastErr as Error)?.message ?? 'unknown'}` };
+  return { score: 0, reason: `scoring failed: ${lastError}` };
 }

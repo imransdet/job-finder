@@ -91,12 +91,12 @@ test.describe('Xing multi-title job collection', () => {
   // Per search: scrape + score each job; longer budget for the LLM calls.
   test.setTimeout(90 * 60_000);
 
-  test('per-search scrape + profile match (Z.AI), write matches, keep top 5', async ({ page }) => {
+  test('per-search scrape + profile match (Token Harbor), write matches, keep top 5', async ({ page }) => {
     const xing = new XingJobSearchPage(page);
     const isSmoke = !!process.env.LIMIT;
-    const scoringEnabled = !!process.env.ZAI_API_KEY;
+    const scoringEnabled = !!process.env.TOKENHARBOR_API_KEY;
     if (!isSmoke && !scoringEnabled) {
-      throw new Error('ZAI_API_KEY is required for scoring. Set it in .env (local) or as a GitHub secret (CI).');
+      throw new Error('TOKENHARBOR_API_KEY is required for scoring. Set it in .env (local) or as a GitHub secret (CI).');
     }
     if (scoringEnabled) loadProfile(); // fail fast if profile.md is missing
 

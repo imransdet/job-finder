@@ -38,8 +38,8 @@ jobs:
       GOOGLE_PRIVATE_KEY: ${{ secrets.GOOGLE_PRIVATE_KEY }}
       GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
       GOOGLE_SHEET_NAME: ${{ secrets.GOOGLE_SHEET_NAME }}
-      # Z.AI key for profile match scoring (GitHub secret).
-      ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+      # Token Harbor key for profile match scoring (GitHub secret).
+      TOKENHARBOR_API_KEY: ${{ secrets.TOKENHARBOR_API_KEY }}
       # Job Tracker API key to push the top matches (GitHub secret; optional).
       JOB_TRACKER_API_KEY: ${{ secrets.JOB_TRACKER_API_KEY }}
       # Stored Xing session cookies (JSON array) to bypass IP-based bot-gating

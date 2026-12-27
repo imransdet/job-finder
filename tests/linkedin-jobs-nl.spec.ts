@@ -70,12 +70,12 @@ function isRelevant(title: string): boolean {
 test.describe('LinkedIn NL multi-title job collection', () => {
   test.setTimeout(40 * 60_000);
 
-  test('per-search scrape + profile match (Z.AI), write matches, keep top N', async ({ page }) => {
+  test('per-search scrape + profile match (Token Harbor), write matches, keep top N', async ({ page }) => {
     const linkedin = new LinkedInJobSearchPage(page);
     const isSmoke = !!process.env.LIMIT;
-    const scoringEnabled = !!process.env.ZAI_API_KEY;
+    const scoringEnabled = !!process.env.TOKENHARBOR_API_KEY;
     if (!isSmoke && !scoringEnabled) {
-      throw new Error('ZAI_API_KEY is required for scoring. Set it in .env (local) or as a GitHub secret (CI).');
+      throw new Error('TOKENHARBOR_API_KEY is required for scoring. Set it in .env (local) or as a GitHub secret (CI).');
     }
     if (scoringEnabled) loadProfile();
 

@@ -47,7 +47,7 @@ in `search-config.json` it:
 1. searches (configured location, Past 24h) and keeps QA/testing-relevant cards,
 2. scrapes each new (deduped) job's detail page,
 3. **scores the job against your profile** ([`profile.md`](profile.md)) via
-   **Z.AI (Zhipu GLM)**, and
+   **Token Harbor**, and
 4. records the job with its score.
 
 Then, after all titles, it **keeps only the top `TOP_N` (default 5)** rows by match
@@ -66,7 +66,7 @@ npx playwright test xing-all-titles-to-sheet --headed
 LIMIT=4 npx playwright test xing-all-titles-to-sheet --headed
 ```
 
-Requires `ZAI_API_KEY` (see [`.env`](.env.example) locally / GitHub secret in CI).
+Requires `TOKENHARBOR_API_KEY` (see [`.env`](.env.example) locally / GitHub secret in CI).
 Edit your profile in [`profile.md`](profile.md) to change how matches are scored.
 Tune `MATCH_THRESHOLD` and `TOP_N` via env vars.
 
@@ -158,7 +158,7 @@ Add these four secrets (names must match exactly):
 | `GOOGLE_PRIVATE_KEY`  | `private_key` from the JSON (paste as-is, including the `\n`) |
 | `GOOGLE_SHEET_ID`     | The spreadsheet ID from its URL |
 | `GOOGLE_SHEET_NAME`   | The tab name, e.g. `xing-raw-data` |
-| `ZAI_API_KEY`         | Your Z.AI (Zhipu GLM) API key, for match scoring |
+| `TOKENHARBOR_API_KEY`         | Your Token Harbor API key, for match scoring |
 | `JOB_TRACKER_API_KEY` | (Optional) Job Tracker ingest API key, to push top matches |
 
 Or via the GitHub CLI:
@@ -168,7 +168,7 @@ gh secret set GOOGLE_CLIENT_EMAIL  --body "my-job-finder@your-project.iam.gservi
 gh secret set GOOGLE_PRIVATE_KEY   < private_key.txt   # file containing the key
 gh secret set GOOGLE_SHEET_ID      --body "your-spreadsheet-id"
 gh secret set GOOGLE_SHEET_NAME    --body "xing-raw-data"
-gh secret set ZAI_API_KEY          --body "your-zai-api-key"
+gh secret set TOKENHARBOR_API_KEY          --body "your-tokenharbor-api-key"
 gh secret set JOB_TRACKER_API_KEY  --body "your-ingest-api-key"   # optional
 ```
 
