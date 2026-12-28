@@ -58,13 +58,14 @@ export default function Applied() {
     const known = applied.filter((a) => a.editable && a.outcome);
     const responded = known.filter((a) => ['Interview', 'Rejected', 'Offer'].includes(a.outcome)).length;
     const rate = known.length ? Math.round((responded / known.length) * 100) : 0;
+    const pendingRate = total ? Math.round((pending / total) * 100) : 0;
     // Activity: count entries applied today and within the current calendar week so far.
     const todayCount = applied.filter((a) => (a.dateApplied || '') === todayStr).length;
     const weekCount = applied.filter((a) => {
       const d = a.dateApplied || '';
       return d >= weekStartStr && d <= todayStr;
     }).length;
-    return { total, interviews, pending, rate, todayCount, weekCount };
+    return { total, interviews, pending, pendingRate, responded, known: known.length, rate, todayCount, weekCount };
   }, [applied, todayStr, weekStartStr]);
 
   // Apply the selected status tab to the (searched) list.
@@ -94,8 +95,8 @@ export default function Applied() {
         <MetricCard label="This Week" value={stats.weekCount} accent="brand" />
         <MetricCard label="Total Applied" value={stats.total} accent="brand" />
         <MetricCard label="Interviews" value={stats.interviews} accent="emerald" />
-        <MetricCard label="Pending Response" value={stats.pending} accent="amber" />
-        <MetricCard label="Response Rate" value={`${stats.rate}%`} accent="rose" hint="of entries with a known outcome" />
+        <MetricCard label="Pending Response" value={`${stats.pendingRate}%`} accent="amber" hint={`${stats.pending} of ${stats.total}`} />
+        <MetricCard label="Response Rate" value={`${stats.rate}%`} accent="rose" hint={`${stats.responded} of ${stats.known}`} />
       </div>
 
 
