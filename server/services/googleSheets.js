@@ -699,7 +699,9 @@ export async function getTopMatchesFromSheet(sheetTab = SHEETS.TOP_MATCHES) {
         url: get(row, 'url'),
         description: get(row, 'description'),
         foundVia: get(row, 'foundVia'),
-        // Day the row was collected (used to group the UI by date).
+        // Full collection time; the UI groups by the viewer's local day.
+        scrapedAt,
+        // UTC collection day. Archive keys depend on it, so keep it UTC.
         date: isoDateOnly(scrapedAt),
       };
     });

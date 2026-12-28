@@ -5,7 +5,19 @@ import { useArchive } from '../hooks/useArchive.js';
 import TopMatchCard from '../components/TopMatchCard.jsx';
 import { Spinner } from '../components/States.jsx';
 
-const todayStr = () => new Date().toISOString().slice(0, 10);
+// YYYY-MM-DD in the viewer's timezone (toISOString would give the UTC day).
+function localDateStr(d) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+const todayStr = () => localDateStr(new Date());
+
+// Local day a job was collected; falls back to the feed's date when there is no timestamp.
+function collectionDay(job) {
+  const d = job.scrapedAt ? new Date(job.scrapedAt) : null;
+  return d && !isNaN(d) ? localDateStr(d) : job.date || 'Unknown date';
+}
+
 const MIN_SCORE = 50;
 
 // "3 hours ago" / "2 days ago" — freshness label for the feed's generatedAt.
@@ -27,7 +39,9 @@ function dayLabel(dateStr) {
   const d = new Date(`${dateStr}T00:00:00`);
   if (isNaN(d)) return dateStr || 'Unknown date';
   const today = todayStr();
-  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const y = new Date();
+  y.setDate(y.getDate() - 1);
+  const yesterday = localDateStr(y);
   const pretty = d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   if (dateStr === today) return `Today — ${pretty}`;
   if (dateStr === yesterday) return `Yesterday — ${pretty}`;
@@ -63,6 +77,7 @@ const SOURCES = [
 export default function TopMatches() {
   const [activeSource, setActiveSource] = useState('linkedin');
   const [showArchived, setShowArchived] = useState(false);
+  const [showLowScores, setShowLowScores] = useState(false);
 
   const { data, isLoading, isError, error, refetch, isFetching } = useTopMatches({ source: activeSource });
   const { data: appliedData } = useApplied();
@@ -97,29 +112,33 @@ export default function TopMatches() {
 
   const filtered = useMemo(() => {
     return allJobs.filter((job) => {
-      if ((job.matchScore ?? 0) < MIN_SCORE) return false; // only strong matches (>= 50)
       const isArc = archived.has(archiveKeyFor(job));
       if (showArchived ? !isArc : isArc) return false;
       return true;
     });
   }, [allJobs, archived, showArchived]);
 
-  // Group by collection day, newest day first; jobs within a day ranked by score.
+  // Group by local collection day, newest day first; jobs within a day ranked by score.
+  // Low scores are counted per day so an empty day can say why it is empty.
   const groups = useMemo(() => {
     const byDate = new Map();
     for (const job of filtered) {
-      const d = job.date || 'Unknown date';
-      if (!byDate.has(d)) byDate.set(d, []);
-      byDate.get(d).push(job);
+      const d = collectionDay(job);
+      if (!byDate.has(d)) byDate.set(d, { jobs: [], lowCount: 0 });
+      const group = byDate.get(d);
+      const isLow = (job.matchScore ?? 0) < MIN_SCORE;
+      if (isLow) group.lowCount++;
+      if (!isLow || showLowScores || showArchived) group.jobs.push(job);
     }
     const dates = [...byDate.keys()];
     if (!showArchived && !dates.includes(todayStr())) dates.push(todayStr());
     dates.sort((a, b) => b.localeCompare(a));
     return dates.map((date) => ({
       date,
-      jobs: (byDate.get(date) || []).sort((a, b) => (b.matchScore ?? -1) - (a.matchScore ?? -1)),
+      lowCount: byDate.get(date)?.lowCount ?? 0,
+      jobs: (byDate.get(date)?.jobs || []).sort((a, b) => (b.matchScore ?? -1) - (a.matchScore ?? -1)),
     }));
-  }, [filtered, showArchived]);
+  }, [filtered, showArchived, showLowScores]);
 
   const archivedCount = allJobs.filter((j) => archived.has(archiveKeyFor(j))).length;
   const freshness = timeAgo(data?.meta?.generatedAt);
@@ -140,7 +159,10 @@ export default function TopMatches() {
                 className={`rounded-md px-3 py-2 text-left text-sm font-medium transition-colors ${
                   activeSource === s.key ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100'
                 }`}
-                onClick={() => setActiveSource(s.key)}
+                onClick={() => {
+                  setActiveSource(s.key);
+                  setShowLowScores(false);
+                }}
               >
                 {s.label}
               </button>
@@ -208,7 +230,11 @@ export default function TopMatches() {
                 <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
                   {isError
                     ? `No data found — couldn't load the feed (${error?.message || 'error'}).`
-                    : `No ${activeSourceLabel} matches found for this day.`}
+                    : group.lowCount > 0
+                    ? `${group.lowCount} ${activeSourceLabel} job${group.lowCount === 1 ? '' : 's'} found, ${
+                        group.lowCount === 1 ? '' : 'all '
+                      }below ${MIN_SCORE}% match.`
+                    : `No ${activeSourceLabel} jobs found for this day.`}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
@@ -228,6 +254,14 @@ export default function TopMatches() {
                       />
                     );
                   })}
+                </div>
+              )}
+
+              {!showArchived && group.lowCount > 0 && (
+                <div className="mt-3 text-center">
+                  <button className="btn-secondary" onClick={() => setShowLowScores((v) => !v)}>
+                    {showLowScores ? 'Hide' : 'Show'} {group.lowCount} below {MIN_SCORE}%
+                  </button>
                 </div>
               )}
             </section>
