@@ -4,6 +4,7 @@ import { useApplied } from '../hooks/useApplied.js';
 import { useArchive } from '../hooks/useArchive.js';
 import TopMatchCard from '../components/TopMatchCard.jsx';
 import { Spinner } from '../components/States.jsx';
+import { findApplied, mergeDuplicates } from '../utils/jobMatch.js';
 
 // YYYY-MM-DD in the viewer's timezone (toISOString would give the UTC day).
 function localDateStr(d) {
@@ -48,17 +49,6 @@ function dayLabel(dateStr) {
   return pretty;
 }
 
-function normTitle(t) {
-  return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-}
-
-function titlesOverlap(a, b) {
-  const x = normTitle(a);
-  const y = normTitle(b);
-  if (!x || !y) return false;
-  return x === y || x.includes(y) || y.includes(x);
-}
-
 // Archive key is scoped to the collection day, not just the job URL — so archiving a
 // posting only hides it for that day. When the same job reappears in a future day's
 // scrape (new "date"), it's treated as a fresh entry and shows up again automatically.
@@ -85,30 +75,7 @@ export default function TopMatches() {
 
   const allJobs = data?.jobs || [];
 
-  // Map company -> list of { title, dateApplied }, for cross-referencing.
-  const appliedByCompany = useMemo(() => {
-    const applied = appliedData?.applied || [];
-    const map = new Map();
-    for (const a of applied) {
-      const c = (a.company || '').trim().toLowerCase();
-      if (!c) continue;
-      if (!map.has(c)) map.set(c, []);
-      map.get(c).push({ title: a.title || '', dateApplied: a.dateApplied || '' });
-    }
-    return map;
-  }, [appliedData]);
-
-  // Applied-match status for a job: 'exact' (company + position match) beats
-  // 'company' (same company, different position) beats 'none'.
-  const getAppliedInfo = (job) => {
-    const company = (job.company || '').trim().toLowerCase();
-    const entries = appliedByCompany.get(company);
-    if (!entries || entries.length === 0) return { matchType: 'none' };
-    const exact = entries.find((e) => titlesOverlap(e.title, job.title));
-    if (exact) return { matchType: 'exact', date: exact.dateApplied };
-    const mostRecent = [...entries].sort((a, b) => (b.dateApplied || '').localeCompare(a.dateApplied || ''))[0];
-    return { matchType: 'company', date: mostRecent.dateApplied, title: mostRecent.title };
-  };
+  const applied = appliedData?.applied || [];
 
   const filtered = useMemo(() => {
     return allJobs.filter((job) => {
@@ -125,10 +92,13 @@ export default function TopMatches() {
     for (const job of filtered) {
       const d = collectionDay(job);
       if (!byDate.has(d)) byDate.set(d, { jobs: [], lowCount: 0 });
-      const group = byDate.get(d);
-      const isLow = (job.matchScore ?? 0) < MIN_SCORE;
-      if (isLow) group.lowCount++;
-      if (!isLow || showLowScores || showArchived) group.jobs.push(job);
+      byDate.get(d).jobs.push(job);
+    }
+    for (const group of byDate.values()) {
+      const unique = mergeDuplicates(group.jobs);
+      const isLow = (job) => (job.matchScore ?? 0) < MIN_SCORE;
+      group.lowCount = unique.filter(isLow).length;
+      group.jobs = unique.filter((job) => !isLow(job) || showLowScores || showArchived);
     }
     const dates = [...byDate.keys()];
     if (!showArchived && !dates.includes(todayStr())) dates.push(todayStr());
@@ -239,8 +209,8 @@ export default function TopMatches() {
               ) : (
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                   {group.jobs.map((job) => {
-                    const info = getAppliedInfo(job);
-                    const archiveKey = archiveKeyFor(job);
+                    const info = findApplied(job, applied);
+                    const archiveKeys = [job, ...job.similar].map(archiveKeyFor);
                     return (
                       <TopMatchCard
                         key={job.id}
@@ -248,9 +218,9 @@ export default function TopMatches() {
                         appliedMatchType={info.matchType}
                         appliedDate={info.date}
                         appliedTitle={info.title}
-                        isArchived={isArchived(archiveKey)}
-                        onArchive={() => archive(archiveKey)}
-                        onUnarchive={() => unarchive(archiveKey)}
+                        isArchived={isArchived(archiveKeys[0])}
+                        onArchive={() => archiveKeys.forEach(archive)}
+                        onUnarchive={() => archiveKeys.forEach(unarchive)}
                       />
                     );
                   })}

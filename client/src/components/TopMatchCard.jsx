@@ -88,6 +88,20 @@ export default function TopMatchCard({
         {job.location && <span className="font-medium text-brand-600">📍 {job.location}</span>}
       </p>
 
+      {job.similar?.length > 0 && (
+        <p className="mt-1 text-xs text-slate-500">
+          Also listed:{' '}
+          {job.similar.map((s, i) => (
+            <span key={s.id}>
+              {i > 0 && ', '}
+              <a href={s.url} target="_blank" rel="noopener noreferrer" className="hover:text-brand-600 hover:underline">
+                {s.location || s.title}
+              </a>
+            </span>
+          ))}
+        </p>
+      )}
+
       {/* Applied-list status tag */}
       <div className="mt-2">
         {matchType === 'exact' ? (
