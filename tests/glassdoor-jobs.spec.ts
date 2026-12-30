@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { test, expect } from '@playwright/test';
-import { GlassdoorJobSearchPage, GlassdoorJobCard } from './pages/GlassdoorJobSearchPage';
+import { GlassdoorBlockedError, GlassdoorJobSearchPage, GlassdoorJobCard } from './pages/GlassdoorJobSearchPage';
 import { initSheet, appendJobs, writeJobsToSheet, JobRow } from '../lib/sheets';
 import { scoreJob, loadProfile } from '../lib/match';
 import { pushApplied, trackerEnabled } from '../lib/tracker';
@@ -92,7 +92,9 @@ test.describe('Glassdoor multi-title job collection', () => {
 
     const titles = process.env.LIMIT ? dedupedTitles.slice(0, Number(process.env.LIMIT)) : dedupedTitles;
 
-    if (!isSmoke) await initSheet();
+    // Cleared just before the first write, so a run that finds nothing keeps the old rows.
+    let sheetCleared = false;
+    let blocked = false;
 
     // First navigation also triggers cookie consent; accept once.
     await page.goto(glassdoor.buildSearchUrl(titles[0], LOCATION, SINCE_PERIOD), {
@@ -105,6 +107,10 @@ test.describe('Glassdoor multi-title job collection', () => {
     const failedTitles: string[] = [];
 
     for (const [i, title] of titles.entries()) {
+      if (blocked) {
+        failedTitles.push(title);
+        continue;
+      }
       await test.step(`Search "${title}" → scrape → score`, async () => {
         const titleMatched: JobRow[] = [];
         try {
@@ -156,13 +162,18 @@ test.describe('Glassdoor multi-title job collection', () => {
           );
         } catch (err) {
           failedTitles.push(title);
+          if (err instanceof GlassdoorBlockedError) blocked = true;
           console.log(
-            `[${i + 1}/${titles.length}] "${title}" SEARCH FAILED: ${(err as Error).message} — continuing`,
+            `[${i + 1}/${titles.length}] "${title}" SEARCH FAILED: ${(err as Error).message} — ${blocked ? 'stopping searches' : 'continuing'}`,
           );
         }
 
         if (!isSmoke && titleMatched.length) {
           try {
+            if (!sheetCleared) {
+              await initSheet();
+              sheetCleared = true;
+            }
             await appendJobs(titleMatched);
           } catch (err) {
             console.log(`    sheet append failed (kept in memory): ${(err as Error).message}`);

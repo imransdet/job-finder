@@ -12,6 +12,13 @@ export interface GlassdoorJobCard {
   employmentType: string;
 }
 
+/** Glassdoor's security page was shown. Retrying would only add to the traffic it objects to. */
+export class GlassdoorBlockedError extends Error {
+  constructor() {
+    super('Glassdoor showed its "Humans only" security page');
+  }
+}
+
 const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
 /**
@@ -90,12 +97,23 @@ export class GlassdoorJobSearchPage {
     }
   }
 
-  async isErrorOrNoResults(): Promise<boolean> {
-    const patterns = [/keine (jobs|treffer|ergebnisse)/i, /0 (jobs|ergebnisse)/i, /no jobs found/i];
+  /** The visible "no results" text, or '' if there is none. */
+  async noResultsText(): Promise<string> {
+    // The count must be exactly 0: "30 Jobs" and "1.200 Jobs" are real results.
+    const patterns = [/keine (jobs|treffer|ergebnisse)/i, /(?<![\d.,])0 (jobs|ergebnisse)/i, /no jobs found/i];
     for (const re of patterns) {
-      if (await this.page.getByText(re).first().isVisible({ timeout: 500 }).catch(() => false)) return true;
+      const loc = this.page.getByText(re).first();
+      if (await loc.isVisible().catch(() => false)) {
+        return clean(await loc.innerText({ timeout: 2000 }).catch(() => 'no results')).slice(0, 120);
+      }
     }
-    return false;
+    return '';
+  }
+
+  /** True when Glassdoor shows its "Humans only" security page instead of results. */
+  async isBlocked(): Promise<boolean> {
+    if (/just a moment/i.test(await this.page.title().catch(() => ''))) return true;
+    return this.page.getByText(/^humans only$/i).first().isVisible().catch(() => false);
   }
 
   async getJobCards(): Promise<GlassdoorJobCard[]> {
@@ -159,36 +177,53 @@ export class GlassdoorJobSearchPage {
     return results.filter((c) => c.jobId && c.title);
   }
 
+  /**
+   * Collect the job cards for one search. An empty or failed page is retried after
+   * a pause. A security block is not retried: it throws GlassdoorBlockedError so the
+   * caller can stop the run.
+   */
   async collectCardsForKeyword(
     keyword: string,
     location = 'Deutschland',
     sincePeriod = 'LAST_24_HOURS',
+    retryDelaysMs = [5_000, 15_000],
   ): Promise<GlassdoorJobCard[]> {
+    for (let attempt = 0; ; attempt++) {
+      const { cards, problem } = await this.searchOnce(keyword, location, sincePeriod);
+      if (cards.length > 0) return cards;
+      if (attempt >= retryDelaysMs.length) {
+        console.log(`    no results for "${keyword}" after ${attempt + 1} attempts — ${problem}`);
+        return [];
+      }
+      console.log(`    nothing for "${keyword}" (${problem}) — retrying in ${retryDelaysMs[attempt] / 1000}s`);
+      await this.page.waitForTimeout(retryDelaysMs[attempt]);
+    }
+  }
+
+  private async searchOnce(
+    keyword: string,
+    location: string,
+    sincePeriod: string,
+  ): Promise<{ cards: GlassdoorJobCard[]; problem: string }> {
     try {
       await this.page.goto(this.buildSearchUrl(keyword, location, sincePeriod), {
         waitUntil: 'domcontentloaded',
         timeout: 30_000,
       });
     } catch (err) {
-      console.log(`    navigation failed for "${keyword}": ${(err as Error).message}`);
-      return [];
+      return { cards: [], problem: `navigation failed: ${(err as Error).message.split('\n')[0]}` };
     }
 
     await this.page.waitForTimeout(2000);
+    if (await this.isBlocked()) throw new GlassdoorBlockedError();
 
-    if (await this.isErrorOrNoResults()) {
-      console.log(`    no results for "${keyword}" — skipping`);
-      return [];
-    }
+    const noResults = await this.noResultsText();
+    if (noResults) return { cards: [], problem: `page says "${noResults}"` };
 
     await this.applyDateFilter(sincePeriod);
-
     const cards = await this.getJobCards();
-    if (cards.length === 0) {
-      const title = await this.page.title().catch(() => '');
-      const snippet = (await this.page.locator('body').innerText().catch(() => '')).slice(0, 300).replace(/\s+/g, ' ');
-      console.log(`    no job results for "${keyword}" — url=${this.page.url()} title="${title}" body="${snippet}"`);
-    }
-    return cards;
+    if (cards.length === 0 && (await this.isBlocked())) throw new GlassdoorBlockedError();
+    const title = cards.length ? '' : await this.page.title().catch(() => '');
+    return { cards, problem: `no job cards, title="${title}"` };
   }
 }

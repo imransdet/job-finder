@@ -26,8 +26,24 @@ fi
 
 cd "$PROJECT_DIR"
 
-HEADLESS=true npx playwright test glassdoor-jobs >> "$LOG_FILE" 2>&1
-EXIT_CODE=$?
+# The Mac can be awake but offline at 23:00. Wait for a connection before starting.
+NET_CHECK_URL="${NET_CHECK_URL:-https://oauth2.googleapis.com/}"
+NET_WAIT_TRIES="${NET_WAIT_TRIES:-60}"
+NET_WAIT_SECONDS="${NET_WAIT_SECONDS:-60}"
+try=1
+until curl -s -o /dev/null --max-time 10 "$NET_CHECK_URL"; do
+  if [ "$try" -ge "$NET_WAIT_TRIES" ]; then
+    echo "=== No internet after $try checks, giving up: $(date) ===" >> "$LOG_FILE"
+    exit 1
+  fi
+  [ "$try" -eq 1 ] && echo "No internet yet, waiting: $(date)" >> "$LOG_FILE"
+  try=$((try + 1))
+  sleep "$NET_WAIT_SECONDS"
+done
+[ "$try" -gt 1 ] && echo "Internet is back after $try checks: $(date)" >> "$LOG_FILE"
+
+EXIT_CODE=0
+HEADLESS=true npx playwright test glassdoor-jobs >> "$LOG_FILE" 2>&1 || EXIT_CODE=$?
 
 echo "=== Finished: $(date) — exit $EXIT_CODE ===" >> "$LOG_FILE"
 
