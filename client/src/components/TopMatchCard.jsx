@@ -12,6 +12,9 @@ function scoreColor(score) {
   return 'bg-rose-100 text-rose-700';
 }
 
+// Compact buttons, so the whole action row fits on one line.
+const SMALL = 'gap-1 whitespace-nowrap px-1.5 py-1.5 text-xs tracking-tight sm:px-2.5 sm:tracking-normal';
+
 function platformFromUrl(url) {
   const u = (url || '').toLowerCase();
   if (u.includes('linkedin')) return 'LinkedIn';
@@ -61,7 +64,7 @@ export default function TopMatchCard({
   };
 
   return (
-    <div className={`card p-4 ${isArchived ? 'opacity-60' : ''}`}>
+    <div className={`card p-3 sm:p-4 ${isArchived ? 'opacity-60' : ''}`}>
       {/* Header: rank + match score + posted */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -149,26 +152,32 @@ export default function TopMatchCard({
       )}
 
       {/* Actions */}
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-1 sm:gap-1.5">
         {matchType === 'exact' ? (
-          <button className="btn-success" disabled>
+          <button className={`btn-success ${SMALL}`} disabled>
             Applied ✓
           </button>
         ) : (
-          <button className="btn-primary" onClick={handleApply} disabled={addMut.isPending}>
-            {addMut.isPending ? 'Adding…' : '✓ Mark Applied'}
+          <button className={`btn-primary ${SMALL}`} onClick={handleApply} disabled={addMut.isPending}>
+            {addMut.isPending ? (
+              'Adding…'
+            ) : (
+              <>
+                <span className="hidden sm:inline">✓</span>Mark Applied
+              </>
+            )}
           </button>
         )}
 
         {job.url && (
-          <a href={job.url} target="_blank" rel="noopener noreferrer" className="btn-secondary inline-flex items-center gap-1">
-            View Job ↗
+          <a href={job.url} target="_blank" rel="noopener noreferrer" className={`btn-secondary ${SMALL}`}>
+            View Job<span className="hidden sm:inline">↗</span>
           </a>
         )}
 
         {/* Manual second check: opens Applied with this company already searched. */}
         <button
-          className="btn-secondary"
+          className={`btn-secondary ${SMALL}`}
           disabled={!job.company}
           title={job.company ? `Search your applied list for ${job.company}` : 'This ad has no company name to search for'}
           onClick={() => navigate(`/applied?company=${encodeURIComponent(job.company)}`)}
@@ -177,12 +186,12 @@ export default function TopMatchCard({
         </button>
 
         {isArchived ? (
-          <button className="btn-ghost" onClick={onUnarchive}>
-            ↩ Unarchive
+          <button className={`btn-ghost ${SMALL} ml-auto`} onClick={onUnarchive} title="Unarchive" aria-label="Unarchive">
+            ↩
           </button>
         ) : (
-          <button className="btn-ghost" onClick={onArchive}>
-            🗄 Archive
+          <button className={`btn-ghost ${SMALL} ml-auto`} onClick={onArchive} title="Archive" aria-label="Archive">
+            🗄
           </button>
         )}
       </div>
