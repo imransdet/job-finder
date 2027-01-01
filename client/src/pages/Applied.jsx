@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useApplied } from '../hooks/useApplied.js';
 import AppliedCard from '../components/AppliedCard.jsx';
 import MetricCard from '../components/MetricCard.jsx';
@@ -13,6 +13,8 @@ export default function Applied() {
   // ?company=… comes from "Check Duplicate" on a Top Matches card.
   const [params] = useSearchParams();
   const companyParam = params.get('company') || '';
+  const returnTo = useLocation().state?.returnTo;
+  const navigate = useNavigate();
   const [search, setSearch] = useState(companyParam);
   useEffect(() => {
     setSearch(companyParam);
@@ -91,6 +93,15 @@ export default function Applied() {
 
   return (
     <div>
+      {returnTo && (
+        <button
+          className="btn-secondary mb-4"
+          onClick={() => navigate('/top-matches', { state: { focus: returnTo } })}
+        >
+          ← Back to job
+        </button>
+      )}
+
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-xl font-bold">Applied</h2>
         <button className="btn-primary flex items-center gap-1.5" onClick={() => setShowAdd(true)}>

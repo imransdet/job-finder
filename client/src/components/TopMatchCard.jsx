@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAddApplied } from '../hooks/useApplied.js';
 import { useToast } from './Toast.jsx';
@@ -14,6 +14,15 @@ function scoreColor(score) {
 
 // Compact buttons, so the whole action row fits on one line.
 const SMALL = 'gap-1 whitespace-nowrap px-1.5 py-1.5 text-xs tracking-tight sm:px-2.5 sm:tracking-normal';
+
+function ArchiveIcon({ restore = false }) {
+  return (
+    <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2.5 3.5h15v3.5h-15zM4 7v9.5h12V7" />
+      <path d={restore ? 'M10 14V9.5M8 11.5l2-2 2 2' : 'M10 9.5V14M8 12l2 2 2-2'} />
+    </svg>
+  );
+}
 
 function platformFromUrl(url) {
   const u = (url || '').toLowerCase();
@@ -39,9 +48,15 @@ export default function TopMatchCard({
   appliedTitle,
   onArchive,
   onUnarchive,
+  focused = false, // scroll to and highlight this card (returning from "Check Duplicate")
+  returnTo, // passed to the Applied page so it can offer "Back to job"
 }) {
   const toast = useToast();
   const navigate = useNavigate();
+  const cardRef = useRef(null);
+  useEffect(() => {
+    if (focused) cardRef.current?.scrollIntoView({ block: 'center' });
+  }, [focused]);
   const addMut = useAddApplied();
   // Once the user clicks "Mark Applied" here, treat it as an exact match immediately.
   const [localApplied, setLocalApplied] = useState(null);
@@ -64,7 +79,12 @@ export default function TopMatchCard({
   };
 
   return (
-    <div className={`card p-3 sm:p-4 ${isArchived ? 'opacity-60' : ''}`}>
+    <div
+      ref={cardRef}
+      className={`card p-3 transition-shadow duration-700 sm:p-4 ${isArchived ? 'opacity-60' : ''} ${
+        focused ? 'ring-2 ring-brand-500' : ''
+      }`}
+    >
       {/* Header: rank + match score + posted */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -180,20 +200,21 @@ export default function TopMatchCard({
           className={`btn-secondary ${SMALL}`}
           disabled={!job.company}
           title={job.company ? `Search your applied list for ${job.company}` : 'This ad has no company name to search for'}
-          onClick={() => navigate(`/applied?company=${encodeURIComponent(job.company)}`)}
+          onClick={() => navigate(`/applied?company=${encodeURIComponent(job.company)}`, { state: { returnTo } })}
         >
           Check Duplicate
         </button>
 
-        {isArchived ? (
-          <button className={`btn-ghost ${SMALL} ml-auto`} onClick={onUnarchive} title="Unarchive" aria-label="Unarchive">
-            ↩
-          </button>
-        ) : (
-          <button className={`btn-ghost ${SMALL} ml-auto`} onClick={onArchive} title="Archive" aria-label="Archive">
-            🗄
-          </button>
-        )}
+        {/* Icon plus label; phones show the icon only to keep the row on one line. */}
+        <button
+          className={`btn-secondary ${SMALL} ml-auto`}
+          onClick={isArchived ? onUnarchive : onArchive}
+          title={isArchived ? 'Move back to Active' : 'Hide this job (find it under Archived)'}
+          aria-label={isArchived ? 'Restore' : 'Archive'}
+        >
+          <ArchiveIcon restore={isArchived} />
+          <span className="hidden sm:inline">{isArchived ? 'Restore' : 'Archive'}</span>
+        </button>
       </div>
     </div>
   );

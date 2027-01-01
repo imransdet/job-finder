@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTopMatches } from '../hooks/useTopMatches.js';
 import { useApplied } from '../hooks/useApplied.js';
 import { useArchive } from '../hooks/useArchive.js';
@@ -72,9 +73,22 @@ function savedSource() {
 }
 
 export default function TopMatches() {
-  const [activeSource, setActiveSource] = useState(savedSource);
-  const [showArchived, setShowArchived] = useState(false);
-  const [showLowScores, setShowLowScores] = useState(false);
+  // Set by "Back to job" on the Applied page: which card to show, and the view it was in.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [focus] = useState(location.state?.focus);
+  const [focusedId, setFocusedId] = useState(focus?.jobId);
+
+  const [activeSource, setActiveSource] = useState(focus?.source || savedSource);
+  const [showArchived, setShowArchived] = useState(Boolean(focus?.showArchived));
+  const [showLowScores, setShowLowScores] = useState(Boolean(focus?.showLowScores));
+
+  useEffect(() => {
+    if (!focus) return undefined;
+    navigate('.', { replace: true, state: null }); // a reload should not jump here again
+    const timer = setTimeout(() => setFocusedId(undefined), 3000);
+    return () => clearTimeout(timer);
+  }, []);
 
   const { data, isLoading, isError, error, refetch, isFetching } = useTopMatches({ source: activeSource });
   const { data: appliedData } = useApplied();
@@ -223,6 +237,8 @@ export default function TopMatches() {
                       <TopMatchCard
                         key={job.id}
                         job={job}
+                        focused={job.id === focusedId}
+                        returnTo={{ jobId: job.id, source: activeSource, showArchived, showLowScores }}
                         appliedMatchType={info.matchType}
                         appliedDate={info.date}
                         appliedTitle={info.title}
