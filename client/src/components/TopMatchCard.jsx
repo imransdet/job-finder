@@ -24,6 +24,46 @@ function ArchiveIcon({ restore = false }) {
   );
 }
 
+// Small clipboard icon beside the title; turns into a tick once the URL is copied.
+function CopyUrlButton({ url }) {
+  const toast = useToast();
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return undefined;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      toast.error('Could not copy the job URL');
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      title={copied ? 'Copied' : 'Copy job URL'}
+      aria-label={copied ? 'Job URL copied' : 'Copy job URL'}
+      className={`ml-1 inline-flex rounded p-1 align-middle transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/40 ${
+        copied ? 'text-emerald-600' : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
+      }`}
+    >
+      <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {copied ? (
+          <path d="M4 10.5l4 4 8-9" />
+        ) : (
+          <path d="M7.5 4H5v13h10V4h-2.5M7.5 2.5h5v3h-5z" />
+        )}
+      </svg>
+    </button>
+  );
+}
+
 function platformFromUrl(url) {
   const u = (url || '').toLowerCase();
   if (u.includes('linkedin')) return 'LinkedIn';
@@ -106,6 +146,7 @@ export default function TopMatchCard({
         ) : (
           job.title
         )}
+        {job.url && <CopyUrlButton url={job.url} />}
       </h3>
       <p className="mt-0.5 break-words text-sm">
         <span className="font-semibold text-slate-800">{job.company}</span>
