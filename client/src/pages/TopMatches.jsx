@@ -64,8 +64,15 @@ const SOURCES = [
   { key: 'stepstone', label: 'StepStone' },
 ];
 
+// Remembered for the session, so returning from "Check Duplicate" lands on the same source.
+const SOURCE_KEY = 'jt_topmatches_source';
+function savedSource() {
+  const key = sessionStorage.getItem(SOURCE_KEY);
+  return SOURCES.some((s) => s.key === key) ? key : 'linkedin';
+}
+
 export default function TopMatches() {
-  const [activeSource, setActiveSource] = useState('linkedin');
+  const [activeSource, setActiveSource] = useState(savedSource);
   const [showArchived, setShowArchived] = useState(false);
   const [showLowScores, setShowLowScores] = useState(false);
 
@@ -131,6 +138,7 @@ export default function TopMatches() {
                 }`}
                 onClick={() => {
                   setActiveSource(s.key);
+                  sessionStorage.setItem(SOURCE_KEY, s.key);
                   setShowLowScores(false);
                 }}
               >

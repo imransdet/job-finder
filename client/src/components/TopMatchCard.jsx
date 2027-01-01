@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAddApplied } from '../hooks/useApplied.js';
 import { useToast } from './Toast.jsx';
 import { dynamicPostedLabel } from '../utils/timeUtils.js';
@@ -37,6 +38,7 @@ export default function TopMatchCard({
   onUnarchive,
 }) {
   const toast = useToast();
+  const navigate = useNavigate();
   const addMut = useAddApplied();
   // Once the user clicks "Mark Applied" here, treat it as an exact match immediately.
   const [localApplied, setLocalApplied] = useState(null);
@@ -82,7 +84,7 @@ export default function TopMatchCard({
           job.title
         )}
       </h3>
-      <p className="mt-0.5 text-sm">
+      <p className="mt-0.5 break-words text-sm">
         <span className="font-semibold text-slate-800">{job.company}</span>
         {job.location && <span className="text-slate-300"> • </span>}
         {job.location && <span className="font-medium text-brand-600">📍 {job.location}</span>}
@@ -163,6 +165,16 @@ export default function TopMatchCard({
             View Job ↗
           </a>
         )}
+
+        {/* Manual second check: opens Applied with this company already searched. */}
+        <button
+          className="btn-secondary"
+          disabled={!job.company}
+          title={job.company ? `Search your applied list for ${job.company}` : 'This ad has no company name to search for'}
+          onClick={() => navigate(`/applied?company=${encodeURIComponent(job.company)}`)}
+        >
+          Check Duplicate
+        </button>
 
         {isArchived ? (
           <button className="btn-ghost" onClick={onUnarchive}>

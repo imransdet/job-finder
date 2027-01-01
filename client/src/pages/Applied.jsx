@@ -1,14 +1,23 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useApplied } from '../hooks/useApplied.js';
 import AppliedCard from '../components/AppliedCard.jsx';
 import MetricCard from '../components/MetricCard.jsx';
 import AddAppliedModal from '../components/AddAppliedModal.jsx';
+import { sameCompany } from '../utils/jobMatch.js';
 import { Spinner, ErrorState, EmptyState, StaleBanner } from '../components/States.jsx';
 
 export default function Applied() {
   const { data, isLoading, isError, error, refetch } = useApplied();
   const applied = data?.applied || [];
-  const [search, setSearch] = useState('');
+  // ?company=… comes from "Check Duplicate" on a Top Matches card.
+  const [params] = useSearchParams();
+  const companyParam = params.get('company') || '';
+  const [search, setSearch] = useState(companyParam);
+  useEffect(() => {
+    setSearch(companyParam);
+    if (companyParam) window.scrollTo(0, 0);
+  }, [companyParam]);
   const [showAdd, setShowAdd] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all');
 
@@ -23,11 +32,12 @@ export default function Applied() {
     { key: 'rejected', label: 'Rejected', pred: (a) => a.outcome === 'Rejected' },
   ];
 
-  // Company search — case-insensitive substring (matches both partial and exact) —
+  // Company search — case-insensitive substring, or the same company spelled differently
+  // ("Talon.One GmbH" finds "Talon.One") —
   // then sorted by applied date, most recent first (entries without a date go last).
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = q ? applied.filter((a) => (a.company || '').toLowerCase().includes(q)) : [...applied];
+    const list = q ? applied.filter((a) => (a.company || '').toLowerCase().includes(q) || sameCompany(a.company, q)) : [...applied];
     return list.sort((a, b) => {
       const da = a.dateApplied || '';
       const db = b.dateApplied || '';
