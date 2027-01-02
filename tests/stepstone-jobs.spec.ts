@@ -67,7 +67,7 @@ function isRelevant(title: string): boolean {
 test.describe('Stepstone multi-title job collection', () => {
   test.setTimeout(60 * 60_000);
 
-  test('per-search scrape + profile match (Token Harbor), write matches, keep top N', async ({ page }) => {
+  test('per-search scrape + profile match, write matches, keep top N', async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
     });

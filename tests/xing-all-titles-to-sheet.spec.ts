@@ -91,7 +91,7 @@ test.describe('Xing multi-title job collection', () => {
   // Per search: scrape + score each job; longer budget for the LLM calls.
   test.setTimeout(90 * 60_000);
 
-  test('per-search scrape + profile match (Token Harbor), write matches, keep top 5', async ({ page }) => {
+  test('per-search scrape + profile match, write matches, keep top 5', async ({ page }) => {
     const xing = new XingJobSearchPage(page);
     const isSmoke = !!process.env.LIMIT;
     const scoringEnabled = !!process.env.TOKENHARBOR_API_KEY;
