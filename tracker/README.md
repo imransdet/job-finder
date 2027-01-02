@@ -9,6 +9,9 @@ client-side PDF cover-letter generation.
 
 ---
 
+This is the website half of [Job Finder and Tracker](../README.md). Pushing a change under
+`tracker/` to `main` deploys it to Netlify through `.github/workflows/deploy-tracker.yml`.
+
 ## Project layout
 
 ```
