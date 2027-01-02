@@ -1,0 +1,8 @@
+{
+  "name": "personal-job-tracker",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "serverless-http": "^3.2.0"
+  }
+}
