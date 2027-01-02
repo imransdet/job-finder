@@ -8,9 +8,10 @@ import PlatformTab from './pages/PlatformTab.jsx';
 import AllJobs from './pages/AllJobs.jsx';
 import TopMatches from './pages/TopMatches.jsx';
 import Applied from './pages/Applied.jsx';
+import Schedules from './pages/Schedules.jsx';
 import Settings from './pages/Settings.jsx';
 
-// Only Top Matches is shown for now; the rest are hidden from the nav (routes still exist).
+// Tabs marked hidden are hidden from the nav (routes still exist).
 const TABS = [
   { to: '/', label: 'Dashboard', end: true, hidden: true },
   { to: '/linkedin', label: 'LinkedIn', hidden: true },
@@ -19,6 +20,7 @@ const TABS = [
   { to: '/all', label: 'All Jobs', hidden: true },
   { to: '/top-matches', label: 'Top Matches' },
   { to: '/applied', label: 'Applied' },
+  { to: '/schedules', label: 'Schedules' },
   { to: '/settings', label: 'Settings', hidden: true },
 ];
 
@@ -81,6 +83,7 @@ export default function App() {
           <Route path="/all" element={<AllJobs />} />
           <Route path="/top-matches" element={<TopMatches />} />
           <Route path="/applied" element={<Applied />} />
+          <Route path="/schedules" element={<Schedules />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/top-matches" replace />} />
         </Routes>

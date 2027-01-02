@@ -75,6 +75,9 @@ export const api = {
   },
   applyTopMatch: (id, payload) => request(`/top-matches/${encodeURIComponent(id)}/apply`, { method: 'POST', body: payload }),
 
+  getSchedules: () => request('/schedules'),
+  runCollector: (id) => request(`/schedules/${encodeURIComponent(id)}/run`, { method: 'POST' }),
+
   generateCoverLetter: (payload) => request('/cover-letter', { method: 'POST', body: payload }),
   translate: (text) => request('/translate', { method: 'POST', body: { text } }),
 };

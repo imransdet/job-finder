@@ -131,3 +131,10 @@ BROWSER_CHANNEL='' npx playwright test xing-all-titles-to-sheet # force bundled 
   with a run-date column, that's a small change — just ask.
 - **Rotate the key** if it was ever exposed in plaintext; update the
   `GOOGLE_PRIVATE_KEY` secret afterward.
+
+## Website deploy and Run now
+
+`deploy-tracker.yml` needs two more repository secrets: `NETLIFY_AUTH_TOKEN` and `NETLIFY_SITE_ID`.
+
+The Run now buttons need `GITHUB_ACTIONS_TOKEN` set as an environment variable **in Netlify**: a
+fine-grained token for this repo only, with Actions set to read and write. Redeploy after adding it.

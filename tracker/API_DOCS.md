@@ -307,4 +307,4 @@ This API is hosted on Netlify serverless functions. Reasonable usage is expected
 
 ## Support
 
-For questions or API key requests, contact the repository owner at: [GitHub](https://github.com/imransdet/Personal-Job-Tracker)
+For questions or API key requests, contact the repository owner at: [GitHub](https://github.com/imransdet/job-finder-and-tracker)

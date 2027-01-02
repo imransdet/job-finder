@@ -1,0 +1,58 @@
+name: Deploy tracker website
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tracker/**'
+      - '.github/workflows/deploy-tracker.yml'
+
+concurrency:
+  group: deploy-tracker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+    steps:
+      - name: Check the Netlify secrets exist
+        run: |
+          if [ -z "$NETLIFY_AUTH_TOKEN" ] || [ -z "$NETLIFY_SITE_ID" ]; then
+            echo "::error::Add the NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID secrets to this repo, then re-run. The live site was not changed."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # Netlify resolves netlify.toml paths from the git root, so build and deploy from
+      # a standalone copy where tracker/ IS the root.
+      - name: Copy the website out of the repo
+        run: cp -R tracker "$RUNNER_TEMP/site"
+
+      - name: Install and build
+        working-directory: ${{ runner.temp }}/site
+        run: |
+          npm ci
+          npm ci --prefix server
+          npm ci --prefix client
+          npm run build --prefix client
+
+      - name: Deploy to Netlify
+        working-directory: ${{ runner.temp }}/site
+        run: |
+          npm install -g netlify-cli
+          netlify deploy --prod --dir=client/dist --functions=netlify/functions
+
+      - name: Check the live site
+        run: curl -fsS --retry 5 --retry-all-errors --retry-delay 5 https://myjobtracker0.netlify.app/api/health

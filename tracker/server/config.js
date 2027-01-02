@@ -24,6 +24,11 @@ export const config = {
     username: process.env.APP_USERNAME || '',
     password: process.env.APP_PASSWORD || '',
   },
+  // Schedules page: reads and starts the collectors' GitHub Actions runs.
+  github: {
+    repoId: process.env.GITHUB_REPO_ID || '1254455379',
+    token: process.env.GITHUB_ACTIONS_TOKEN || '',
+  },
   // Static API key for external systems posting to /api/ingest/*.
   ingest: {
     apiKey: process.env.INGEST_API_KEY || '',

@@ -9,6 +9,7 @@ import topMatchesRouter from './routes/topMatches.js';
 import coverLetterRouter from './routes/coverLetter.js';
 import translateRouter from './routes/translate.js';
 import ingestRouter from './routes/ingest.js';
+import schedulesRouter from './routes/schedules.js';
 import schedulerRouter from './routes/scheduler.js';
 import { startScheduler } from './services/scheduler.js';
 
@@ -46,6 +47,7 @@ app.use('/api/cover-letter', authMiddleware, coverLetterRouter);
 app.use('/api/translate', authMiddleware, translateRouter);
 // External ingest — API-key auth (not the UI login), for posting from other systems.
 app.use('/api/ingest', apiKeyAuth, ingestRouter);
+app.use('/api/schedules', authMiddleware, schedulesRouter);
 app.use('/api/scheduler', authMiddleware, schedulerRouter);
 
 // 404

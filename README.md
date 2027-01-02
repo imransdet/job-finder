@@ -1,4 +1,18 @@
-# Xing Job Search — Playwright Automation
+# Job Finder and Tracker
+
+One project for finding, scoring and tracking jobs.
+
+| Part | Where | Runs on |
+| --- | --- | --- |
+| Collectors: scrape, score, write to Google Sheets | `tests/`, `lib/`, `search-config*.json` | GitHub Actions (Xing, StepStone, LinkedIn); a Mac launchd job (Glassdoor) |
+| Website: matches, applied list, schedules | [`tracker/`](tracker/README.md) | Netlify, deployed by `.github/workflows/deploy-tracker.yml` when `tracker/` changes on `main` |
+
+Run times are set in `.github/workflows/*-jobs.yml`. When you change one, update
+`tracker/server/routes/schedules.js` too, so the Schedules page shows the right time.
+
+The rest of this file covers the collectors.
+
+## Xing Job Search — Playwright Automation
 
 Automates Xing's job search and validates the results count.
 
