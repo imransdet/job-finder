@@ -70,7 +70,7 @@ function isRelevant(title: string): boolean {
 test.describe('LinkedIn SL multi-title job collection', () => {
   test.setTimeout(40 * 60_000);
 
-  test('per-search scrape + profile match (Token Harbor), write matches, keep top N', async ({ page }) => {
+  test('per-search scrape + profile match, write matches, keep top N', async ({ page }) => {
     const linkedin = new LinkedInJobSearchPage(page);
     const isSmoke = !!process.env.LIMIT;
     const scoringEnabled = !!process.env.TOKENHARBOR_API_KEY;

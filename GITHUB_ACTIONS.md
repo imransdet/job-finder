@@ -42,7 +42,8 @@ Create these four secrets (names must match exactly):
 | `GOOGLE_PRIVATE_KEY`  | The `private_key` from the JSON (see note below) |
 | `GOOGLE_SHEET_ID`     | `1Cc6D0W6Xv9RB9E8tbosxUuqngnakqY5r270IXEWsCQ4` |
 | `GOOGLE_SHEET_NAME`   | `xing-raw-data` |
-| `TOKENHARBOR_API_KEY`         | Your Token Harbor API key (profile match scoring) |
+| `ZAI_API_KEY`         | Your Z.AI GLM Coding Plan key (profile match scoring) |
+| `TOKENHARBOR_API_KEY` | Your Token Harbor API key (backup scoring, optional) |
 | `JOB_TRACKER_API_KEY` | (Optional) Job Tracker ingest API key to push top matches |
 
 **Private key format:** paste the `private_key` value exactly as it appears in

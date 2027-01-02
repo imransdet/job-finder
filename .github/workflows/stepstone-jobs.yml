@@ -23,6 +23,7 @@ jobs:
       GOOGLE_PRIVATE_KEY: ${{ secrets.GOOGLE_PRIVATE_KEY }}
       GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
       GOOGLE_SHEET_NAME_SS: ${{ secrets.GOOGLE_SHEET_NAME_SS || 'ss-raw-data' }}
+      ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
       TOKENHARBOR_API_KEY: ${{ secrets.TOKENHARBOR_API_KEY }}
       JOB_TRACKER_API_KEY: ${{ secrets.JOB_TRACKER_API_KEY }}
       MATCH_THRESHOLD: ${{ vars.MATCH_THRESHOLD || '0' }}

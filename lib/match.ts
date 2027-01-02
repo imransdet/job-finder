@@ -4,24 +4,50 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { JobRow } from './sheets';
 
-// Token Harbor — Anthropic-compatible endpoint. POST /v1/messages.
-const BASE_URL = process.env.TOKENHARBOR_BASE_URL || 'https://tokenharbor.ai';
-// Tried in order. The Pass allowance is SHARED by all paid models, so once it is
-// spent they all fail together until the weekly reset. The ":free" models have a
-// separate allowance but are left out on purpose: their prompts (which include
-// profile.md) may be read by staff and used for training by providers.
-const DEFAULT_MODELS = [
-  'gpt-6-luna',
-  'claude-haiku-5.5',
-  'deepseek-v4.1-flash-1214',
-  'qwen4-35b-a3b',
-  'subq-savant-1.5',
-  'muse-ember-1.1',
-  'glm-5.3-flash',
-];
-const envModels = (process.env.TOKENHARBOR_MODELS ?? '').split(',').map((m) => m.trim()).filter(Boolean);
-const MODELS = envModels.length ? envModels : DEFAULT_MODELS;
-const API_KEY = process.env.TOKENHARBOR_API_KEY;
+// Scoring providers, tried in order. Both are Anthropic-compatible (POST /v1/messages).
+// A provider without an API key is left out.
+interface Provider {
+  name: string;
+  baseUrl: string;
+  apiKey?: string;
+  models: string[];
+  extraBody?: Record<string, unknown>;
+}
+
+const modelList = (value: string | undefined, defaults: string[]): string[] => {
+  const models = (value ?? '').split(',').map((m) => m.trim()).filter(Boolean);
+  return models.length ? models : defaults;
+};
+
+const PROVIDERS: Provider[] = [
+  {
+    // GLM Coding Plan endpoint, NOT the pay-as-you-go /paas API. Newest model first.
+    name: 'Z.AI',
+    baseUrl: process.env.ZAI_BASE_URL || 'https://api.z.ai/api/anthropic',
+    apiKey: process.env.ZAI_API_KEY,
+    models: modelList(process.env.ZAI_MODELS, ['glm-5.4', 'glm-5.3', 'glm-5.2']),
+    extraBody: { thinking: { type: 'disabled' } },
+  },
+  {
+    // The Pass allowance is SHARED by all paid models, so once it is spent they all
+    // fail together until the weekly reset. The ":free" models have a separate
+    // allowance but are left out on purpose: their prompts (which include profile.md)
+    // may be read by staff and used for training by providers.
+    name: 'Token Harbor',
+    baseUrl: process.env.TOKENHARBOR_BASE_URL || 'https://tokenharbor.ai',
+    apiKey: process.env.TOKENHARBOR_API_KEY,
+    models: modelList(process.env.TOKENHARBOR_MODELS, [
+      'gpt-6-luna',
+      'claude-haiku-5.5',
+      'deepseek-v4.1-flash-1214',
+      'qwen4-35b-a3b',
+      'subq-savant-1.5',
+      'muse-ember-1.1',
+      'glm-5.3-flash',
+    ]),
+  },
+].filter((p) => p.apiKey);
+
 const SCORE_TIMEOUT_MS = 15_000;
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -97,23 +123,23 @@ function extractContent(data: unknown): string {
   return '';
 }
 
-/** Models skipped for the rest of this run (out of allowance, or failing repeatedly). */
+/** "provider/model" entries skipped for the rest of this run. */
 const skipped = new Set<string>();
 const failures = new Map<string, number>();
 const MAX_CONSECUTIVE_FAILURES = 2;
 
 class ApiError extends Error {
-  constructor(readonly status: number, body: string) {
-    super(`Token Harbor ${status}: ${body.slice(0, 300)}`);
+  constructor(provider: string, readonly status: number, body: string) {
+    super(`${provider} ${status}: ${body.slice(0, 300)}`);
   }
 }
 
-async function scoreWith(model: string, userPrompt: string): Promise<MatchResult> {
-  const res = await fetch(`${BASE_URL}/v1/messages`, {
+async function scoreWith(provider: Provider, model: string, userPrompt: string): Promise<MatchResult> {
+  const res = await fetch(`${provider.baseUrl}/v1/messages`, {
     method: 'POST',
     signal: AbortSignal.timeout(SCORE_TIMEOUT_MS),
     headers: {
-      Authorization: `Bearer ${API_KEY}`,
+      Authorization: `Bearer ${provider.apiKey}`,
       'anthropic-version': '2023-06-01',
       'Content-Type': 'application/json',
     },
@@ -124,9 +150,10 @@ async function scoreWith(model: string, userPrompt: string): Promise<MatchResult
       temperature: 0,
       system: SYSTEM_PROMPT,
       messages: [{ role: 'user', content: userPrompt }],
+      ...provider.extraBody,
     }),
   });
-  if (!res.ok) throw new ApiError(res.status, await res.text().catch(() => ''));
+  if (!res.ok) throw new ApiError(provider.name, res.status, await res.text().catch(() => ''));
   const data = await res.json();
   const content = extractContent(data);
   if (!content) throw new Error(`Empty response: ${JSON.stringify(data).slice(0, 200)}`);
@@ -134,32 +161,40 @@ async function scoreWith(model: string, userPrompt: string): Promise<MatchResult
 }
 
 /**
- * Score a job against the candidate profile via Token Harbor.
- * Tries each model in MODELS until one answers. A model that is out of allowance
- * or unavailable (402/403/404) is skipped for the rest of the run, as is one that
- * fails twice in a row. If none answers, returns score 0 so the run continues.
+ * Score a job against the candidate profile.
+ * Tries every model of each provider in PROVIDERS until one answers. A model that is
+ * out of allowance or unavailable (402/403/404) is skipped for the rest of the run, as
+ * is one that fails twice in a row; a rejected key (401) skips that whole provider.
+ * If none answers, returns score 0 so the run continues.
  */
 export async function scoreJob(job: JobRow, profile = loadProfile()): Promise<MatchResult> {
-  if (!API_KEY) throw new Error('Missing TOKENHARBOR_API_KEY in environment/.env');
+  if (!PROVIDERS.length) throw new Error('Missing ZAI_API_KEY or TOKENHARBOR_API_KEY in environment/.env');
 
   const userPrompt = buildUserPrompt(profile, job);
   let lastError = 'every model has been skipped this run';
-  for (const model of MODELS) {
-    if (skipped.has(model)) continue;
-    try {
-      const result = await scoreWith(model, userPrompt);
-      failures.delete(model);
-      return result;
-    } catch (err) {
-      lastError = (err as Error).message ?? String(err);
-      console.log(`    [${model} failed, trying next] ${lastError}`);
-      const status = err instanceof ApiError ? err.status : 0;
-      if (status === 401) break; // Bad key: no other model will work either.
-      const count = (failures.get(model) ?? 0) + 1;
-      failures.set(model, count);
-      if ([402, 403, 404].includes(status) || count >= MAX_CONSECUTIVE_FAILURES) {
-        skipped.add(model);
-        console.log(`    [${model} skipped for the rest of this run]`);
+  for (const provider of PROVIDERS) {
+    for (const model of provider.models) {
+      const id = `${provider.name}/${model}`;
+      if (skipped.has(id)) continue;
+      try {
+        const result = await scoreWith(provider, model, userPrompt);
+        failures.delete(id);
+        return result;
+      } catch (err) {
+        lastError = (err as Error).message ?? String(err);
+        console.log(`    [${id} failed, trying next] ${lastError}`);
+        const status = err instanceof ApiError ? err.status : 0;
+        if (status === 401) {
+          provider.models.forEach((m) => skipped.add(`${provider.name}/${m}`));
+          console.log(`    [${provider.name} rejected the key, skipped for the rest of this run]`);
+          break;
+        }
+        const count = (failures.get(id) ?? 0) + 1;
+        failures.set(id, count);
+        if ([402, 403, 404].includes(status) || count >= MAX_CONSECUTIVE_FAILURES) {
+          skipped.add(id);
+          console.log(`    [${id} skipped for the rest of this run]`);
+        }
       }
     }
   }

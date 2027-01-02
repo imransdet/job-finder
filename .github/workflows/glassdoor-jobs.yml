@@ -25,6 +25,7 @@ jobs:
       GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
       # GOOGLE_SHEET_NAME_GD tells the spec which tab to use (default: gd-raw-data).
       GOOGLE_SHEET_NAME_GD: ${{ secrets.GOOGLE_SHEET_NAME_GD || 'gd-raw-data' }}
+      ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
       TOKENHARBOR_API_KEY: ${{ secrets.TOKENHARBOR_API_KEY }}
       JOB_TRACKER_API_KEY: ${{ secrets.JOB_TRACKER_API_KEY }}
       MATCH_THRESHOLD: ${{ vars.MATCH_THRESHOLD || '0' }}
